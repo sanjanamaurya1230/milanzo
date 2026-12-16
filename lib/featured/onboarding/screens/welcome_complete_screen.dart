@@ -1,15 +1,14 @@
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
+import 'package:date_your_love/core/constant/app_string.dart';
+import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
-
-const String _kCoupleBackgroundUrl =
-    'https://i.pinimg.com/736x/06/29/a9/0629a9318aba450ace74aa2fa4dbd7e6.jpg';
 
 class WelcomeCompleteScreen extends StatefulWidget {
   const WelcomeCompleteScreen({super.key});
@@ -22,7 +21,7 @@ class _WelcomeCompleteScreenState extends State<WelcomeCompleteScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 1400),
   )..forward();
 
   late final Animation<double> _glow = CurvedAnimation(
@@ -31,22 +30,24 @@ class _WelcomeCompleteScreenState extends State<WelcomeCompleteScreen>
   );
   late final Animation<double> _badgeScale = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.1, 0.55, curve: Curves.elasticOut),
+    curve: const Interval(0.08, 0.58, curve: Curves.easeOutBack),
   );
   late final Animation<Offset> _titleSlide = Tween<Offset>(
-    begin: const Offset(0, 0.15),
+    begin: const Offset(0, 0.14),
     end: Offset.zero,
-  ).animate(CurvedAnimation(
-    parent: _controller,
-    curve: const Interval(0.35, 0.75, curve: Curves.easeOut),
-  ));
+  ).animate(
+    CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.32, 0.76, curve: Curves.easeOutCubic),
+    ),
+  );
   late final Animation<double> _titleFade = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.35, 0.75, curve: Curves.easeOut),
+    curve: const Interval(0.32, 0.76, curve: Curves.easeOut),
   );
   late final Animation<double> _buttonFade = CurvedAnimation(
     parent: _controller,
-    curve: const Interval(0.6, 1.0, curve: Curves.easeOut),
+    curve: const Interval(0.58, 1.0, curve: Curves.easeOut),
   );
 
   @override
@@ -57,115 +58,116 @@ class _WelcomeCompleteScreenState extends State<WelcomeCompleteScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final w = context.screenWidth;
+    final h = context.screenHeight;
+
+    final emblemSize = (w * 0.30).clamp(104.0, 136.0);
+    final haloSize = emblemSize * 1.45;
+    final glowSize = w * 0.70;
+
     return Scaffold(
-      backgroundColor: AppColors.duskStart,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            _kCoupleBackgroundUrl,
-            fit: BoxFit.cover,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.duskGradient));
-            },
-            errorBuilder: (context, error, stack) =>
-            const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.duskGradient)),
-          ),
-
-          const DecoratedBox(
+          Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x99000000),
-                  Color(0x33000000),
-                  Color(0xCC000000),
-                ],
-                stops: [0.0, 0.45, 1.0],
+              gradient: isDark
+                  ? AppColors.duskGradient
+                  : AppColors.splashGradient,
+            ),
+          ),
+          Positioned(
+            top: -glowSize * 0.32,
+            left: -glowSize * 0.25,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.goldLight.withValues(alpha: isDark ? 0.10 : 0.28),
+            ),
+          ),
+          Positioned(
+            top: h * 0.18,
+            right: -glowSize * 0.34,
+            child: AmbientGlow(
+              size: glowSize * 0.9,
+              color: AppColors.primaryLight.withValues(
+                alpha: isDark ? 0.14 : 0.22,
               ),
             ),
           ),
-
-          FadeTransition(
-            opacity: _glow,
-            child: Align(
-              alignment: const Alignment(0, -0.35),
-              child: Container(
-                height: 420,
-                width: 420,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppColors.primary.withValues(alpha: 0.22),
-                      AppColors.gradientEnd.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
           SafeArea(
             child: Padding(
               padding: AppPadding.screen,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Spacer(flex: 3),
-                  ScaleTransition(
-                    scale: _badgeScale,
-                    child: Container(
-                      height: 100,
-                      width: 100,
-                      decoration: BoxDecoration(
-                        gradient: AppColors.auroraGradient,
-                        shape: BoxShape.circle,
-                        boxShadow: [AppColors.primaryGlow(opacity: 0.5, blur: 30)],
+                  const Spacer(flex: 2),
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      FadeTransition(
+                        opacity: _glow,
+                        child: Container(
+                          height: haloSize,
+                          width: haloSize,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.goldLight.withValues(alpha: 0.36),
+                                AppColors.primaryLight.withValues(alpha: 0.16),
+                                AppColors.transparent,
+                              ],
+                              stops: const [0.35, 0.72, 1.0],
+                            ),
+                          ),
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.favorite_rounded,
-                        color: Colors.white,
-                        size: 46,
+                      ScaleTransition(
+                        scale: _badgeScale,
+                        child: MilanzoEmblemBadge(size: emblemSize),
                       ),
-                    ),
+                    ],
                   ),
-                  AppSpacing.h32,
+                  AppSpacing.h24,
                   SlideTransition(
                     position: _titleSlide,
                     child: FadeTransition(
                       opacity: _titleFade,
-                      child: const AppText(
-                       title:  'You\'re all set!',
-                        textAlign: TextAlign.center,
-                          fontFamily: AppFonts.frauncesSemiBold,
-                          fontSize: AppFontSize.display,
-                          color: Colors.white,
+                      child: Column(
+                        children: [
+                          AppText(
+                            title: AppStrings.welcomeCompleteTitle,
+                            textAlign: TextAlign.center,
+                            fontFamily: AppFonts.frauncesSemiBold,
+                            fontSize: AppFontSize.title,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                          AppSpacing.h12,
+                          IntertwinedHeartsDivider(lineWidth: w * 0.11),
+                          AppSpacing.h14,
+                          AppText(
+                            title: AppStrings.welcomeCompleteSubtitle,
+                            textAlign: TextAlign.center,
+                            fontFamily: AppFonts.urbanistReg,
+                            fontSize: AppFontSize.md,
+                            height: 1.5,
+                            color: AppColors.textSecondary(isDark),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  AppSpacing.h12,
-                  FadeTransition(
-                    opacity: _titleFade,
-                    child: AppText(
-                      title: 'Your profile is live. Real connections\nare waiting on the other side.',
-                        fontSize: AppFontSize.md,
-                        height: 1.5,
-                        color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  const Spacer(flex: 4),
+                  const Spacer(flex: 3),
                   FadeTransition(
                     opacity: _buttonFade,
                     child: AppButton(
-                      label: 'Start Exploring',
+                      label: AppStrings.startExploringLabel,
                       icon: Icons.explore_rounded,
                       onPressed: () => context.go(AppRoutes.bottomNav),
                     ),
                   ),
-                  AppSpacing.h16,
+                  SizedBox(height: h * 0.03),
                 ],
               ),
             ),

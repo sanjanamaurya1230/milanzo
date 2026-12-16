@@ -27,7 +27,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-
 class ChatRoomRouteArgs {
   final String roomId;
   final ChatRoomUser otherUser;
@@ -47,7 +46,9 @@ class _TimelineEntry {
   const _TimelineEntry.call(this.call) : message = null;
 
   DateTime get time =>
-      message?.createdAt ?? call?.sortTime ?? DateTime.fromMillisecondsSinceEpoch(0);
+      message?.createdAt ??
+      call?.sortTime ??
+      DateTime.fromMillisecondsSinceEpoch(0);
 }
 
 List<_TimelineEntry> _buildTimeline(ChatMessagesState state) {
@@ -78,8 +79,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   bool _otherIsTyping = false;
   bool _isUploadingImage = false;
 
-  late final ChatRoomKey _key =
-  (roomId: widget.args.roomId, otherUserId: widget.args.otherUser.id);
+  late final ChatRoomKey _key = (
+    roomId: widget.args.roomId,
+    otherUserId: widget.args.otherUser.id,
+  );
 
   @override
   void initState() {
@@ -88,7 +91,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(currentOpenChatRoomIdProvider.notifier).state = widget.args.roomId;
+      ref.read(currentOpenChatRoomIdProvider.notifier).state =
+          widget.args.roomId;
       _listenTyping();
     });
   }
@@ -98,18 +102,18 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     _typingSub = socketService.typing
         .where((e) => e['roomId']?.toString() == widget.args.roomId)
         .listen((event) {
-      if (!mounted) return;
-      final isTyping = event['isTyping'] as bool? ?? false;
-      _typingClearTimer?.cancel();
-      if (isTyping) {
-        setState(() => _otherIsTyping = true);
-        _typingClearTimer = Timer(const Duration(seconds: 3), () {
-          if (mounted) setState(() => _otherIsTyping = false);
+          if (!mounted) return;
+          final isTyping = event['isTyping'] as bool? ?? false;
+          _typingClearTimer?.cancel();
+          if (isTyping) {
+            setState(() => _otherIsTyping = true);
+            _typingClearTimer = Timer(const Duration(seconds: 3), () {
+              if (mounted) setState(() => _otherIsTyping = false);
+            });
+          } else {
+            setState(() => _otherIsTyping = false);
+          }
         });
-      } else {
-        setState(() => _otherIsTyping = false);
-      }
-    });
   }
 
   void _onScroll() {
@@ -150,14 +154,17 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
     _typingEmitCooldown?.cancel();
     _typingEmitCooldown = null;
-    ref.read(socketServiceProvider).emitTyping(
-      roomId: widget.args.roomId,
-      receiverId: widget.args.otherUser.id,
-      isTyping: false,
-    );
+    ref
+        .read(socketServiceProvider)
+        .emitTyping(
+          roomId: widget.args.roomId,
+          receiverId: widget.args.otherUser.id,
+          isTyping: false,
+        );
 
-    final result =
-    await ref.read(chatMessagesProvider(_key).notifier).sendMessage(text: text);
+    final result = await ref
+        .read(chatMessagesProvider(_key).notifier)
+        .sendMessage(text: text);
     if (!mounted) return;
     if (result == ChatSendResult.needsSubscription) {
       showSubscriptionPromptSheet(context, isSuperlike: false);
@@ -166,7 +173,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
     if (picked == null) return;
     if (!mounted) return;
 
@@ -194,10 +204,12 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       final url = await repo.uploadImage(file);
       if (url.isEmpty) throw Exception('Upload failed');
 
-      final result = await ref.read(chatMessagesProvider(_key).notifier).sendMessage(
-        text: caption.isNotEmpty ? caption : null,
-        imageUrl: url,
-      );
+      final result = await ref
+          .read(chatMessagesProvider(_key).notifier)
+          .sendMessage(
+            text: caption.isNotEmpty ? caption : null,
+            imageUrl: url,
+          );
 
       if (!mounted) return;
       if (result == ChatSendResult.needsSubscription) {
@@ -207,7 +219,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Couldn\'t send image. Please try again.')),
+          const SnackBar(
+            content: Text('Couldn\'t send image. Please try again.'),
+          ),
         );
       }
     } finally {
@@ -227,9 +241,6 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     });
   }
 
-  // Block/unblock, wired through the same profileActionsProvider used on
-  // the profile detail screen, then synced into chatRoomsProvider so this
-  // screen + the chat list update instantly.
   Future<bool> _confirmBlockDialog(bool isDark, String name) async {
     final result = await showDialog<bool>(
       context: context,
@@ -244,7 +255,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         ),
         content: AppText(
           title:
-          "They won't be able to see your profile or message you anymore. You can unblock them later.",
+              "They won't be able to see your profile or message you anymore. You can unblock them later.",
           fontFamily: AppFonts.urbanistReg,
           fontSize: AppFontSize.sm,
           color: AppColors.textSecondary(isDark),
@@ -280,34 +291,44 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     if (!confirmed || !mounted) return;
 
     final otherUser = widget.args.otherUser;
-    final success =
-    await ref.read(profileActionsProvider.notifier).block(otherUser.id.toString());
+    final success = await ref
+        .read(profileActionsProvider.notifier)
+        .block(otherUser.id.toString());
     if (!mounted) return;
 
     if (success) {
-      ref.read(chatRoomsProvider.notifier).updateBlockStatus(otherUser.id, true);
+      ref
+          .read(chatRoomsProvider.notifier)
+          .updateBlockStatus(otherUser.id, true);
       ref.invalidate(likesProvider);
     } else {
       final error = ref.read(profileActionsProvider).errorMessage;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Could not block user. Please try again.')),
+        SnackBar(
+          content: Text(error ?? 'Could not block user. Please try again.'),
+        ),
       );
     }
   }
 
   Future<void> _handleUnblockFromChat() async {
     final otherUser = widget.args.otherUser;
-    final success =
-    await ref.read(profileActionsProvider.notifier).unblock(otherUser.id.toString());
+    final success = await ref
+        .read(profileActionsProvider.notifier)
+        .unblock(otherUser.id.toString());
     if (!mounted) return;
 
     if (success) {
-      ref.read(chatRoomsProvider.notifier).updateBlockStatus(otherUser.id, false);
+      ref
+          .read(chatRoomsProvider.notifier)
+          .updateBlockStatus(otherUser.id, false);
       ref.invalidate(likesProvider);
     } else {
       final error = ref.read(profileActionsProvider).errorMessage;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Could not unblock user. Please try again.')),
+        SnackBar(
+          content: Text(error ?? 'Could not unblock user. Please try again.'),
+        ),
       );
     }
   }
@@ -317,7 +338,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
     ref.read(chatRoomsProvider.notifier).updateReportStatus(otherUser.id, true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Report submitted. Thanks for keeping the community safe.')),
+      const SnackBar(
+        content: Text(
+          'Report submitted. Thanks for keeping the community safe.',
+        ),
+      ),
     );
   }
 
@@ -339,7 +364,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final myId = int.tryParse(LocalStorage.getUserId() ?? '') ?? 0;
     final otherUser = widget.args.otherUser;
     final avatarUrl = otherUser.avatarUrl;
-    final otherUserName = otherUser.firstName.isNotEmpty ? otherUser.firstName : 'Match';
+    final otherUserName = otherUser.firstName.isNotEmpty
+        ? otherUser.firstName
+        : 'Match';
 
     final selectedThemeId = ref.watch(chatThemeProvider);
     final chatTheme = ChatThemes.byId(selectedThemeId);
@@ -348,14 +375,15 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final isOnline = presenceMap[otherUser.id] ?? false;
 
     final roomsAsync = ref.watch(chatRoomsProvider);
-    final liveRoom = roomsAsync.value?.firstWhere(
+    final liveRoom =
+        roomsAsync.value?.firstWhere(
           (r) => r.roomId == widget.args.roomId,
-      orElse: () => ChatRoom(
-        roomId: widget.args.roomId,
-        otherUser: otherUser,
-        canReply: widget.args.canReply,
-      ),
-    ) ??
+          orElse: () => ChatRoom(
+            roomId: widget.args.roomId,
+            otherUser: otherUser,
+            canReply: widget.args.canReply,
+          ),
+        ) ??
         ChatRoom(
           roomId: widget.args.roomId,
           otherUser: otherUser,
@@ -371,7 +399,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final needsPlan = !liveRoom.canReply || !hasActivePlan;
 
     final actionState = ref.watch(profileActionsProvider);
-    final isBlockActionBusy = actionState.isLoading &&
+    final isBlockActionBusy =
+        actionState.isLoading &&
         (actionState.activeAction == ProfileActionType.block ||
             actionState.activeAction == ProfileActionType.unblock);
 
@@ -399,7 +428,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           ),
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary(isDark)),
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary(isDark),
+          ),
           onPressed: () {
             ref.read(currentOpenChatRoomIdProvider.notifier).state = null;
             Navigator.of(context).maybePop();
@@ -423,7 +455,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                         ? NetworkImage(avatarUrl)
                         : null,
                     child: (avatarUrl == null || avatarUrl.isEmpty)
-                        ? Icon(Icons.person, color: AppColors.textHint(isDark), size: 18)
+                        ? Icon(
+                            Icons.person,
+                            color: AppColors.textHint(isDark),
+                            size: 18,
+                          )
                         : null,
                   ),
                 ),
@@ -438,7 +474,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       decoration: BoxDecoration(
                         color: Colors.greenAccent.shade400,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.surface(isDark), width: 2),
+                        border: Border.all(
+                          color: AppColors.surface(isDark),
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -467,13 +506,17 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     title: isBlocked
                         ? 'Blocked'
                         : (isBlockedByOther
-                        ? 'Blocked you'
-                        : (_otherIsTyping ? 'typing…' : (isOnline ? 'Online' : ''))),
+                              ? 'Blocked you'
+                              : (_otherIsTyping
+                                    ? 'typing…'
+                                    : (isOnline ? 'Online' : ''))),
                     fontFamily: AppFonts.urbanistMed,
                     fontSize: AppFontSize.xs,
                     color: isBlocked
                         ? AppColors.textHint(isDark)
-                        : (_otherIsTyping ? AppColors.primary : Colors.greenAccent.shade700),
+                        : (_otherIsTyping
+                              ? AppColors.primary
+                              : Colors.greenAccent.shade700),
                   ),
                 ],
               ),
@@ -482,7 +525,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.palette_outlined, color: AppColors.textPrimary(isDark)),
+            icon: Icon(
+              Icons.palette_outlined,
+              color: AppColors.textPrimary(isDark),
+            ),
             onPressed: () => showModalBottomSheet(
               context: context,
               backgroundColor: AppColors.surface(isDark),
@@ -492,52 +538,59 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               builder: (_) => ChatThemePickerSheet(isDark: isDark),
             ),
           ),
-          IconButton(
-            icon: Icon(
-              Icons.videocam_rounded,
-              color: (isBlocked || isBlockedByOther)
-                  ? AppColors.textHint(isDark)
-                  : AppColors.textPrimary(isDark),
-            ),
-            onPressed: (isBlocked || isBlockedByOther)
-                ? null
-                : () async {
-              final result = await ref.read(callProvider.notifier).startCall(
-                calleeId: widget.args.otherUser.id,
-                calleeName: otherUserName,
-                calleeAvatar: widget.args.otherUser.avatarUrl,
-              );
-              if (!context.mounted) return;
-              if (result == StartCallResult.ringing) {
-                context.push(AppRoutes.videoCall);
-              } else if (result == StartCallResult.busy) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('User is busy on another call')),
-                );
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Could not start the call. Please try again.')),
-                );
-              }
-            },
-          ),
+          // IconButton(
+          //   icon: Icon(
+          //     Icons.videocam_rounded,
+          //     color: (isBlocked || isBlockedByOther)
+          //         ? AppColors.textHint(isDark)
+          //         : AppColors.textPrimary(isDark),
+          //   ),
+          //   onPressed: (isBlocked || isBlockedByOther)
+          //       ? null
+          //       : () async {
+          //     final result = await ref.read(callProvider.notifier).startCall(
+          //       calleeId: widget.args.otherUser.id,
+          //       calleeName: otherUserName,
+          //       calleeAvatar: widget.args.otherUser.avatarUrl,
+          //     );
+          //     if (!context.mounted) return;
+          //     if (result == StartCallResult.ringing) {
+          //       context.push(AppRoutes.videoCall);
+          //     } else if (result == StartCallResult.busy) {
+          //       ScaffoldMessenger.of(context).showSnackBar(
+          //         const SnackBar(content: Text('User is busy on another call')),
+          //       );
+          //     } else {
+          //       ScaffoldMessenger.of(context).showSnackBar(
+          //         const SnackBar(content: Text('Could not start the call. Please try again.')),
+          //       );
+          //     }
+          //   },
+          // ),
           PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert_rounded, color: AppColors.textPrimary(isDark)),
+            icon: Icon(
+              Icons.more_vert_rounded,
+              color: AppColors.textPrimary(isDark),
+            ),
             color: AppColors.surface(isDark),
             shape: RoundedRectangleBorder(borderRadius: AppRadius.card),
             onSelected: (value) {
               if (value == 'block') _handleBlockFromChat(isDark, otherUserName);
               if (value == 'unblock') _handleUnblockFromChat();
-              if (value == 'report') _handleReportFromChat(isDark, otherUserName);
+              if (value == 'report')
+                _handleReportFromChat(isDark, otherUserName);
             },
             itemBuilder: (context) => [
-
               if (isBlocked)
                 PopupMenuItem(
                   value: 'unblock',
                   child: Row(
                     children: [
-                      const Icon(Icons.check_circle_outline_rounded, size: 18, color: AppColors.primary),
+                      const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
                       AppSpacing.w8,
                       AppText(
                         title: 'Unblock $otherUserName',
@@ -553,7 +606,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   value: 'block',
                   child: Row(
                     children: [
-                      Icon(Icons.block_rounded, size: 18, color: AppColors.textPrimary(isDark)),
+                      Icon(
+                        Icons.block_rounded,
+                        size: 18,
+                        color: AppColors.textPrimary(isDark),
+                      ),
                       AppSpacing.w8,
                       AppText(
                         title: 'Block $otherUserName',
@@ -564,7 +621,6 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     ],
                   ),
                 ),
-
             ],
           ),
         ],
@@ -576,14 +632,19 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             children: [
               Expanded(
                 child: messagesAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, _) => Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.wifi_off_rounded, size: 44, color: AppColors.textHint(isDark)),
+                          Icon(
+                            Icons.wifi_off_rounded,
+                            size: 44,
+                            color: AppColors.textHint(isDark),
+                          ),
                           AppSpacing.h12,
                           AppText(
                             title: 'Couldn\'t load messages',
@@ -593,7 +654,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                           ),
                           AppSpacing.h12,
                           TextButton(
-                            onPressed: () => ref.invalidate(chatMessagesProvider(_key)),
+                            onPressed: () =>
+                                ref.invalidate(chatMessagesProvider(_key)),
                             child: const Text('Retry'),
                           ),
                         ],
@@ -617,7 +679,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       controller: _scrollController,
                       reverse: true,
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                      itemCount: reversed.length + (state.isLoadingMore ? 1 : 0),
+                      itemCount:
+                          reversed.length + (state.isLoadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (state.isLoadingMore && index == reversed.length) {
                           return Padding(
@@ -629,7 +692,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                                   const SizedBox(
                                     height: 14,
                                     width: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
                                   ),
                                   AppSpacing.w8,
                                   AppText(
@@ -675,20 +740,21 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               else if (isBlockedByOther)
                 _BlockedByOtherBar(name: otherUserName)
               else if (needsPlan)
-                  _NeedsPlanBar(
-                    isDark: isDark,
-                    onViewPlans: () => showSubscriptionPromptSheet(context, isSuperlike: false),
-                  )
-                else
-                  _InputBar(
-                    controller: _textController,
-                    isDark: isDark,
-                    isUploadingImage: _isUploadingImage,
-                    onChanged: _onTextChanged,
-                    onSend: _send,
-                    onPickImage: _pickImage,
-                    surfaceColor: chatTheme.surfaceColor(isDark),
-                  ),
+                _NeedsPlanBar(
+                  isDark: isDark,
+                  onViewPlans: () =>
+                      showSubscriptionPromptSheet(context, isSuperlike: false),
+                )
+              else
+                _InputBar(
+                  controller: _textController,
+                  isDark: isDark,
+                  isUploadingImage: _isUploadingImage,
+                  onChanged: _onTextChanged,
+                  onSend: _send,
+                  onPickImage: _pickImage,
+                  surfaceColor: chatTheme.surfaceColor(isDark),
+                ),
             ],
           ),
         ),
@@ -715,11 +781,16 @@ class _BlockedByOtherBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.textSecondary(isDark)),
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 18,
+                color: AppColors.textSecondary(isDark),
+              ),
               AppSpacing.w8,
               Expanded(
                 child: AppText(
-                  title: "$name blocked you. You can't send messages in this conversation.",
+                  title:
+                      "$name blocked you. You can't send messages in this conversation.",
                   fontFamily: AppFonts.urbanistSemiBold,
                   fontSize: AppFontSize.sm,
                   color: AppColors.textSecondary(isDark),
@@ -760,7 +831,11 @@ class _BlockedBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.block_rounded, size: 18, color: AppColors.textSecondary(isDark)),
+              Icon(
+                Icons.block_rounded,
+                size: 18,
+                color: AppColors.textSecondary(isDark),
+              ),
               AppSpacing.w8,
               Expanded(
                 child: AppText(
@@ -779,23 +854,28 @@ class _BlockedBar extends StatelessWidget {
               onPressed: isBusy ? null : onUnblock,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.5),
+                disabledBackgroundColor: AppColors.primary.withValues(
+                  alpha: 0.5,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(borderRadius: AppRadius.circular),
                 elevation: 0,
               ),
               child: isBusy
                   ? const SizedBox(
-                height: 18,
-                width: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-              )
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
                   : const AppText(
-                title: 'Unblock',
-                fontFamily: AppFonts.urbanistBold,
-                fontSize: AppFontSize.sm,
-                color: Colors.white,
-              ),
+                      title: 'Unblock',
+                      fontFamily: AppFonts.urbanistBold,
+                      fontSize: AppFontSize.sm,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ],
@@ -827,7 +907,11 @@ class _NeedsPlanBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.workspace_premium_rounded, size: 18, color: AppColors.primary),
+              const Icon(
+                Icons.workspace_premium_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               AppSpacing.w8,
               Expanded(
                 child: AppText(
@@ -876,7 +960,6 @@ class _NeedsPlanBar extends StatelessWidget {
   }
 }
 
-
 class _CallLogBubble extends StatelessWidget {
   final VideoCallLog call;
   final bool isDark;
@@ -907,10 +990,14 @@ class _CallLogBubble extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: missed ? AppColors.error : AppColors.textSecondary(isDark)),
+            Icon(
+              icon,
+              size: 15,
+              color: missed ? AppColors.error : AppColors.textSecondary(isDark),
+            ),
             AppSpacing.w6,
             AppText(
-              title:  label,
+              title: label,
               fontFamily: AppFonts.urbanistMed,
               fontSize: AppFontSize.xs,
               color: AppColors.textSecondary(isDark),
@@ -919,7 +1006,8 @@ class _CallLogBubble extends StatelessWidget {
               AppSpacing.w6,
               AppText(
                 title: _formatTime(call.sortTime),
-                fontSize: AppFontSize.xs, color: AppColors.textHint(isDark),
+                fontSize: AppFontSize.xs,
+                color: AppColors.textHint(isDark),
               ),
             ],
           ],
@@ -958,7 +1046,9 @@ class _MessageBubble extends StatelessWidget {
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.72),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.72,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: message.failed ? AppColors.error.withValues(alpha: 0.15) : bg,
@@ -979,7 +1069,8 @@ class _MessageBubble extends StatelessWidget {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       fullscreenDialog: true,
-                      builder: (_) => _FullScreenImageViewer(imageUrl: message.imageUrl!),
+                      builder: (_) =>
+                          _FullScreenImageViewer(imageUrl: message.imageUrl!),
                     ),
                   );
                 },
@@ -1019,37 +1110,43 @@ class _MessageBubble extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (message.failed)
-                  const Text('Failed to send',
-                      style: TextStyle(fontSize: 10, color: AppColors.error))
+                  const Text(
+                    'Failed to send',
+                    style: TextStyle(fontSize: 10, color: AppColors.error),
+                  )
                 else if (message.isSending)
                   Text(
                     'Sending…',
                     style: TextStyle(
                       fontSize: 10,
-                      color: isMine ? Colors.white70 : AppColors.textHint(isDark),
+                      color: isMine
+                          ? Colors.white70
+                          : AppColors.textHint(isDark),
                     ),
                   )
                 else ...[
-                    Text(
-                      _formatTime(message.createdAt),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: isMine ? Colors.white70 : AppColors.textHint(isDark),
-                      ),
+                  Text(
+                    _formatTime(message.createdAt),
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: isMine
+                          ? Colors.white70
+                          : AppColors.textHint(isDark),
                     ),
-                    if (isMine) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        message.isSeen || message.isDelivered
-                            ? Icons.done_all_rounded
-                            : Icons.done_rounded,
-                        size: 13,
-                        color: message.isSeen
-                            ? Colors.lightBlueAccent
-                            : Colors.white70,
-                      ),
-                    ],
+                  ),
+                  if (isMine) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      message.isSeen || message.isDelivered
+                          ? Icons.done_all_rounded
+                          : Icons.done_rounded,
+                      size: 13,
+                      color: message.isSeen
+                          ? Colors.lightBlueAccent
+                          : Colors.white70,
+                    ),
                   ],
+                ],
               ],
             ),
           ],
@@ -1133,7 +1230,12 @@ class _InputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(10, 8, 10, MediaQuery.of(context).padding.bottom + 8),
+      padding: EdgeInsets.fromLTRB(
+        10,
+        8,
+        10,
+        MediaQuery.of(context).padding.bottom + 8,
+      ),
       decoration: BoxDecoration(
         color: surfaceColor,
         border: Border(
@@ -1148,20 +1250,24 @@ class _InputBar extends StatelessWidget {
             onPressed: isUploadingImage ? null : onPickImage,
             icon: isUploadingImage
                 ? const SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-                : Icon(Icons.image_outlined, color: AppColors.textSecondary(isDark)),
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.image_outlined,
+                    color: AppColors.textSecondary(isDark),
+                  ),
           ),
-          Expanded(child:
-          AppTextField(
-            controller: controller,
-            onChanged: onChanged,
-            hintText: 'Message',
-            maxLines: 1,
-            autofocus: false,
-          )),
+          Expanded(
+            child: AppTextField(
+              controller: controller,
+              onChanged: onChanged,
+              hintText: 'Message',
+              maxLines: 1,
+              autofocus: false,
+            ),
+          ),
           AppSpacing.w8,
           GestureDetector(
             onTap: onSend,
@@ -1174,11 +1280,13 @@ class _InputBar extends StatelessWidget {
                 border: Border.all(
                   color: AppColors.gold.withValues(alpha: 0.65),
                 ),
-                boxShadow: [
-                  AppColors.primaryGlow(opacity: 0.3, blur: 10),
-                ],
+                boxShadow: [AppColors.primaryGlow(opacity: 0.3, blur: 10)],
               ),
-              child: const Icon(Icons.send_rounded, color: AppColors.onPrimary, size: 18),
+              child: const Icon(
+                Icons.send_rounded,
+                color: AppColors.onPrimary,
+                size: 18,
+              ),
             ),
           ),
         ],
@@ -1202,8 +1310,9 @@ class _ImagePreviewScreen extends StatefulWidget {
 }
 
 class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
-  late final TextEditingController _captionController =
-  TextEditingController(text: widget.initialCaption);
+  late final TextEditingController _captionController = TextEditingController(
+    text: widget.initialCaption,
+  );
 
   @override
   void dispose() {
@@ -1247,7 +1356,11 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
             Container(
               color: AppColors.surface(isDark),
               padding: EdgeInsets.fromLTRB(
-                  10, 8, 10, MediaQuery.of(context).padding.bottom + 8),
+                10,
+                8,
+                10,
+                MediaQuery.of(context).padding.bottom + 8,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -1268,7 +1381,9 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
                         maxLines: 3,
                         decoration: InputDecoration(
                           hintText: 'Add a caption…',
-                          hintStyle: TextStyle(color: AppColors.textHint(isDark)),
+                          hintStyle: TextStyle(
+                            color: AppColors.textHint(isDark),
+                          ),
                           border: InputBorder.none,
                         ),
                       ),
@@ -1276,15 +1391,21 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
                   ),
                   const SizedBox(width: 8),
                   GestureDetector(
-                    onTap: () =>
-                        Navigator.of(context).pop(_captionController.text.trim()),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pop(_captionController.text.trim()),
                     child: Container(
                       height: 46,
                       width: 46,
                       decoration: const BoxDecoration(
-                          color: AppColors.primary, shape: BoxShape.circle),
-                      child: const Icon(Icons.send_rounded,
-                          color: Colors.white, size: 20),
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ],

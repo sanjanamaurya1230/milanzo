@@ -57,6 +57,12 @@ class AppStrings {
       'Get a plan to start chatting with your matches and never miss a connection.';
   static const String viewPlansLabel = 'View Plans';
 
+  // ── Welcome Complete ──
+  static const String welcomeCompleteTitle = "You're all set!";
+  static const String welcomeCompleteSubtitle =
+      'Your profile is live. Real connections\nare waiting on the other side.';
+  static const String startExploringLabel = 'Start Exploring';
+
   static const String safetyTipsHeader = 'Date Safely';
   static const String safetyTipsNextLabel = 'Next';
   static const String safetyTipsDoneLabel = 'Got it';
