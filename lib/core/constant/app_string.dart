@@ -30,6 +30,33 @@ class AppStrings {
   static const String resendCode = 'Resend Code';
   static const String verifyAndContinue = 'Verify & Continue';
 
+  // ── Explore & Likes ──
+  static const String exploreTitle = 'Explore';
+  static const String exploreSubtitle =
+      'Find people with similar relationship goals';
+  static const String exploreErrorRetry = 'Couldn\'t load goals — tap to retry';
+  static const String likesTitle = 'Likes';
+  static String likesCountLabel(int count) => '$count people liked you';
+  static const String seeWhoLikesYou = 'See Who Likes You';
+  static const String noLikesTitle = 'No likes yet';
+  static const String noLikesBody =
+      'Keep swiping — your likes will show up here.';
+
+  // ── Match Celebration ──
+  static const String itsAMatch = "It's a Match!";
+  static String matchedSubtitle(String name) =>
+      'You and $name liked each other.';
+  static const String sendAMessage = 'Send a Message';
+  static const String keepSwiping = 'Keep Swiping';
+
+  // ── Chat Subscription Gate ──
+  static const String chatMatchesLockedHint =
+      'Upgrade your plan to see & message matches';
+  static const String unlockChatsTitle = 'Unlock Your Chats';
+  static const String unlockChatsSubtitle =
+      'Get a plan to start chatting with your matches and never miss a connection.';
+  static const String viewPlansLabel = 'View Plans';
+
   static const String safetyTipsHeader = 'Date Safely';
   static const String safetyTipsNextLabel = 'Next';
   static const String safetyTipsDoneLabel = 'Got it';

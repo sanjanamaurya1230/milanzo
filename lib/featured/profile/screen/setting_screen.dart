@@ -473,9 +473,21 @@ class _ThemeSelector extends ConsumerWidget {
                 duration: AppDurations.fast,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  color: isSelected ? null : AppColors.card(isDark),
+                  color: isSelected
+                      ? null
+                      : AppColors.card(isDark).withValues(alpha: 0.92),
                   gradient: isSelected ? AppColors.primaryGradient : null,
                   borderRadius: AppRadius.card,
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.gold.withValues(alpha: 0.7)
+                        : AppColors.gold.withValues(
+                            alpha: isDark ? 0.22 : 0.32,
+                          ),
+                  ),
+                  boxShadow: isSelected
+                      ? [AppColors.primaryGlow(opacity: 0.28, blur: 14)]
+                      : null,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

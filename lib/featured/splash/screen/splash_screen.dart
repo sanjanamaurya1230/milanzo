@@ -128,12 +128,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 color: AppColors.primaryLight.withValues(alpha: 0.22),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: BottomSilkWave(height: h * 0.17),
-            ),
+
             SafeArea(
               child: Column(
                 children: [
@@ -172,7 +167,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       ],
                     ),
                   ),
-                  AppSpacing.h24,
+                  AppSpacing.h16,
                   FadeTransition(
                     opacity: _textFade,
                     child: SlideTransition(

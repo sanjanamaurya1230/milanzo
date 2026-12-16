@@ -391,6 +391,13 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface(isDark),
         elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+          ),
+        ),
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary(isDark)),
           onPressed: () {
@@ -403,15 +410,22 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           children: [
             Stack(
               children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppColors.card(isDark),
-                  backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                      ? NetworkImage(avatarUrl)
-                      : null,
-                  child: (avatarUrl == null || avatarUrl.isEmpty)
-                      ? Icon(Icons.person, color: AppColors.textHint(isDark), size: 18)
-                      : null,
+                Container(
+                  padding: const EdgeInsets.all(1.8),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: AppColors.goldGradient,
+                  ),
+                  child: CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.card(isDark),
+                    backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                        ? NetworkImage(avatarUrl)
+                        : null,
+                    child: (avatarUrl == null || avatarUrl.isEmpty)
+                        ? Icon(Icons.person, color: AppColors.textHint(isDark), size: 18)
+                        : null,
+                  ),
                 ),
 
                 if (isOnline && !isBlocked && !isBlockedByOther)
@@ -828,19 +842,31 @@ class _NeedsPlanBar extends StatelessWidget {
           AppSpacing.h10,
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: onViewPlans,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: AppRadius.circular),
-                elevation: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: AppRadius.circular,
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.6),
+                ),
               ),
-              child: const AppText(
-                title: 'View Plans',
-                fontFamily: AppFonts.urbanistBold,
-                fontSize: AppFontSize.sm,
-                color: Colors.white,
+              child: ElevatedButton(
+                onPressed: onViewPlans,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.transparent,
+                  shadowColor: AppColors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.circular,
+                  ),
+                  elevation: 0,
+                ),
+                child: const AppText(
+                  title: 'View Plans',
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.sm,
+                  color: AppColors.onPrimary,
+                ),
               ),
             ),
           ),
@@ -1110,7 +1136,11 @@ class _InputBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(10, 8, 10, MediaQuery.of(context).padding.bottom + 8),
       decoration: BoxDecoration(
         color: surfaceColor,
-        border: Border(top: BorderSide(color: AppColors.border(isDark))),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+          ),
+        ),
       ),
       child: Row(
         children: [
@@ -1136,10 +1166,19 @@ class _InputBar extends StatelessWidget {
           GestureDetector(
             onTap: onSend,
             child: Container(
-              height: 42,
-              width: 42,
-              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-              child: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
+              height: 44,
+              width: 44,
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.65),
+                ),
+                boxShadow: [
+                  AppColors.primaryGlow(opacity: 0.3, blur: 10),
+                ],
+              ),
+              child: const Icon(Icons.send_rounded, color: AppColors.onPrimary, size: 18),
             ),
           ),
         ],
@@ -1180,6 +1219,13 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface(isDark),
         elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+          ),
+        ),
         iconTheme: IconThemeData(color: AppColors.textPrimary(isDark)),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),

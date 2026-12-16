@@ -49,7 +49,8 @@ class ChatThemes {
       name: 'Default',
       icon: Icons.chat_bubble_outline_rounded,
       surfaceColor: (d) => AppColors.surface(d),
-      bgColors: (d) => [AppColors.bg(d)],
+      bgColors: (d) =>
+          d ? AppColors.duskGradient.colors : AppColors.splashGradient.colors,
       swatchColor: (d) => AppColors.primary,
     ),
     ChatThemeOption(

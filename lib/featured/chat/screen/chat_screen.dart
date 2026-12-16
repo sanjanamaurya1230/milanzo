@@ -11,10 +11,14 @@ import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/model/match_model.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
+import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
+import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/textfield/app_textfield.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,13 +32,47 @@ class ChatScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = ref.watch(isDarkModeProvider);
     final uiState = ref.watch(chatProvider);
+    final glowSize = context.screenWidth * 0.65;
 
     return Scaffold(
-      backgroundColor: AppColors.bg(isDark),
-      body: SafeArea(
-        child: uiState.hasSeenSafetyTips
-            ? const _ChatListView()
-            : _SafetyTipsView(isDark: isDark, tipIndex: uiState.safetyTipIndex),
+      body: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: isDark
+                  ? AppColors.duskGradient
+                  : AppColors.splashGradient,
+            ),
+          ),
+          Positioned(
+            top: -glowSize * 0.35,
+            right: -glowSize * 0.28,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.goldLight.withValues(alpha: isDark ? 0.08 : 0.24),
+            ),
+          ),
+          Positioned(
+            bottom: -glowSize * 0.3,
+            left: -glowSize * 0.3,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.primaryLight.withValues(
+                alpha: isDark ? 0.12 : 0.18,
+              ),
+            ),
+          ),
+          SafeArea(
+            child: uiState.hasSeenSafetyTips
+                ? const _ChatListView()
+                : _SafetyTipsView(
+                    isDark: isDark,
+                    tipIndex: uiState.safetyTipIndex,
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -65,6 +103,9 @@ class _SafetyTipsView extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.surface(isDark),
             borderRadius: AppRadius.card,
+            border: Border.all(
+              color: AppColors.gold.withValues(alpha: isDark ? 0.24 : 0.35),
+            ),
             boxShadow: [
               AppColors.softShadow(opacity: isDark ? 0.4 : 0.12, blur: 24),
             ],
@@ -210,6 +251,7 @@ class _ChatListView extends ConsumerWidget {
     final matchesAsync = ref.watch(matchesProvider);
     final query = ref.watch(chatSearchQueryProvider).trim().toLowerCase();
     final roomCount = roomsAsync.value?.length ?? 0;
+    final hasActivePlan = ref.watch(profileProvider).value?.isActivePlan == true;
 
     final matchPhotoById = <int, String?>{
       for (final m in matchesAsync.value ?? const []) m.id: m.avatarUrl,
@@ -234,12 +276,16 @@ class _ChatListView extends ConsumerWidget {
           Padding(
             padding: AppPadding.screen,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 AppText(
                   title: AppStrings.chatTitle,
                   fontFamily: AppFonts.frauncesSemiBold,
                   fontSize: AppFontSize.title,
                   color: AppColors.textPrimary(isDark),
+                ),
+                MilanzoEmblemBadge(
+                  size: (context.screenWidth * 0.11).clamp(38.0, 46.0),
                 ),
               ],
             ),
@@ -257,7 +303,19 @@ class _ChatListView extends ConsumerWidget {
             ),
           ),
           AppSpacing.h16,
-          Divider(color: AppColors.divider(isDark), height: 1),
+          Container(
+            height: 1,
+            margin: AppPadding.horizontal,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.gold.withValues(alpha: 0.45),
+                  AppColors.primary.withValues(alpha: 0.20),
+                  AppColors.transparent,
+                ],
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Align(
@@ -281,10 +339,20 @@ class _ChatListView extends ConsumerWidget {
                 ),
               ),
               error: (error, _) => Center(
-                child: TextButton(
-                  onPressed: () => ref.read(matchesProvider.notifier).refresh(),
-                  child: AppText(title: 'Couldn\'t load matches — tap to retry'),
-                ),
+                child: !hasActivePlan
+                    ? AppText(
+                        title: AppStrings.chatMatchesLockedHint,
+                        fontFamily: AppFonts.urbanistMed,
+                        fontSize: AppFontSize.sm,
+                        color: AppColors.textSecondary(isDark),
+                      )
+                    : TextButton(
+                        onPressed: () =>
+                            ref.read(matchesProvider.notifier).refresh(),
+                        child: const AppText(
+                          title: 'Couldn\'t load matches — tap to retry',
+                        ),
+                      ),
               ),
               data: (matches) {
                 if (matches.isEmpty) {
@@ -322,15 +390,20 @@ class _ChatListView extends ConsumerWidget {
                 padding: EdgeInsets.symmetric(vertical: 60),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (error, _) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: TextButton(
-                    onPressed: () => ref.read(chatRoomsProvider.notifier).refresh(),
-                    child: const Text('Couldn\'t load chats — tap to retry'),
-                  ),
-                ),
-              ),
+              error: (error, _) => !hasActivePlan
+                  ? _ChatLockedView(isDark: isDark)
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: TextButton(
+                          onPressed: () =>
+                              ref.read(chatRoomsProvider.notifier).refresh(),
+                          child: const Text(
+                            'Couldn\'t load chats — tap to retry',
+                          ),
+                        ),
+                      ),
+                    ),
               data: (_) {
                 if (allRooms.isEmpty) return _EmptyMatches(isDark: isDark);
                 if (filteredRooms.isEmpty) {
@@ -385,6 +458,66 @@ class _ChatListView extends ConsumerWidget {
         roomId: room.roomId,
         otherUser: room.otherUser,
         canReply: room.canReply,
+      ),
+    );
+  }
+}
+
+class _ChatLockedView extends StatelessWidget {
+  final bool isDark;
+  const _ChatLockedView({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.screenWidth;
+    final iconBox = (w * 0.17).clamp(58.0, 72.0);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: w * 0.08, vertical: 44),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: iconBox,
+            height: iconBox,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: 0.45),
+              ),
+            ),
+            child: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: AppColors.primary,
+              size: AppSizes.iconLg,
+            ),
+          ),
+          AppSpacing.h16,
+          AppText(
+            title: AppStrings.unlockChatsTitle,
+            fontFamily: AppFonts.frauncesSemiBold,
+            fontSize: AppFontSize.xl,
+            color: AppColors.textPrimary(isDark),
+          ),
+          AppSpacing.h8,
+          AppText(
+            title: AppStrings.unlockChatsSubtitle,
+            textAlign: TextAlign.center,
+            fontFamily: AppFonts.urbanistReg,
+            fontSize: AppFontSize.sm,
+            color: AppColors.textSecondary(isDark),
+            height: 1.4,
+          ),
+          AppSpacing.h20,
+          AppButton(
+            label: AppStrings.viewPlansLabel,
+            fullWidth: false,
+            width: w * 0.52,
+            height: AppSizes.buttonHeight - 6,
+            onPressed: () =>
+                showSubscriptionPromptSheet(context, isSuperlike: false),
+          ),
+        ],
       ),
     );
   }

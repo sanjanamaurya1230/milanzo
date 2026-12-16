@@ -3,6 +3,7 @@ import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
+import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
@@ -13,6 +14,7 @@ import 'package:date_your_love/featured/swipe/provider/profile_action_provider.d
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:date_your_love/shared/widgets/options_state_views.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,7 +37,10 @@ class LikesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = ref.watch(isDarkModeProvider);
-    final gutter = context.screenWidth * 0.03;
+    final w = context.screenWidth;
+    final gutter = w * 0.03;
+    final glowSize = w * 0.65;
+    final emblemSize = (w * 0.11).clamp(38.0, 46.0);
     final likesAsync = ref.watch(likesProvider);
     final isSubscribed = likesAsync.value?.isPlanActive ?? false;
     final blockedIds = ref.watch(blockedUsersProvider);
@@ -46,110 +51,193 @@ class LikesScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      backgroundColor: AppColors.bg(isDark),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: AppPadding.screen,
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AppText(
-                          title: 'Likes',
-                          fontFamily: AppFonts.frauncesSemiBold,
-                          fontSize: AppFontSize.title,
-                          color: AppColors.textPrimary(isDark),
-                        ),
-                        AppSpacing.h6,
-                        AppText(
-                          title: likesAsync.maybeWhen(
-                            data: (r) => '${r.likedUsers.length} people liked you',
-                            orElse: () => '',
-                          ),
-                          fontFamily: AppFonts.urbanistMed,
-                          fontSize: AppFontSize.sm,
-                          color: AppColors.textSecondary(isDark),
-                        ),
-                        AppSpacing.h16,
-                        Divider(color: AppColors.divider(isDark), height: 1),
-                        AppSpacing.h16,
-                      ],
-                    ),
-                  ),
-                ),
-                likesAsync.when(
-                  loading: () => const SliverToBoxAdapter(child: OptionsLoadingView()),
-                  error: (error, _) => SliverToBoxAdapter(
-                    child: OptionsErrorView(
-                      error: error,
-                      onRetry: () => ref.invalidate(likesProvider),
-                    ),
-                  ),
-                  data: (result) {
-                    final likes = result.likedUsers;
-                    if (likes.isEmpty) {
-                      return const SliverToBoxAdapter(child: _EmptyLikes());
-                    }
-                    return SliverPadding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, showUnlockButton ? 120 : 24),
-                      sliver: SliverGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: gutter,
-                          crossAxisSpacing: gutter,
-                          childAspectRatio: 0.78,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) => _LikeCard(
-                            user: likes[index],
-                            isBlurred: !isSubscribed,
-                            isBlockedByMe: blockedIds.contains(likes[index].id.toString()) || likes[index].isBlocked,
-                            isBlockedByOther: likes[index].isBlockedByOther,
-                            onTap: () => _handleTap(context, likes[index], isSubscribed),
-                          ),
-                          childCount: likes.length,
+      body: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: isDark
+                  ? AppColors.duskGradient
+                  : AppColors.splashGradient,
+            ),
+          ),
+          Positioned(
+            top: -glowSize * 0.35,
+            right: -glowSize * 0.28,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.goldLight.withValues(alpha: isDark ? 0.08 : 0.24),
+            ),
+          ),
+          Positioned(
+            bottom: -glowSize * 0.3,
+            left: -glowSize * 0.3,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.primaryLight.withValues(
+                alpha: isDark ? 0.12 : 0.18,
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Stack(
+              children: [
+                CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: AppPadding.screen,
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppText(
+                                        title: AppStrings.likesTitle,
+                                        fontFamily: AppFonts.frauncesSemiBold,
+                                        fontSize: AppFontSize.title,
+                                        color: AppColors.textPrimary(isDark),
+                                      ),
+                                      AppSpacing.h4,
+                                      AppText(
+                                        title: likesAsync.maybeWhen(
+                                          data: (r) => AppStrings.likesCountLabel(
+                                            r.likedUsers.length,
+                                          ),
+                                          orElse: () => '',
+                                        ),
+                                        fontFamily: AppFonts.urbanistMed,
+                                        fontSize: AppFontSize.sm,
+                                        color: AppColors.textSecondary(isDark),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                AppSpacing.w12,
+                                MilanzoEmblemBadge(size: emblemSize),
+                              ],
+                            ),
+                            AppSpacing.h16,
+                            Container(
+                              height: 1,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    AppColors.gold.withValues(alpha: 0.45),
+                                    AppColors.primary.withValues(alpha: 0.20),
+                                    AppColors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                            AppSpacing.h8,
+                          ],
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    likesAsync.when(
+                      loading: () => const SliverToBoxAdapter(
+                        child: OptionsLoadingView(),
+                      ),
+                      error: (error, _) => SliverToBoxAdapter(
+                        child: OptionsErrorView(
+                          error: error,
+                          onRetry: () => ref.invalidate(likesProvider),
+                        ),
+                      ),
+                      data: (result) {
+                        final likes = result.likedUsers;
+                        if (likes.isEmpty) {
+                          return const SliverToBoxAdapter(child: _EmptyLikes());
+                        }
+                        return SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            0,
+                            20,
+                            showUnlockButton ? 120 : 24,
+                          ),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: gutter,
+                              crossAxisSpacing: gutter,
+                              childAspectRatio: 0.78,
+                            ),
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) => _LikeCard(
+                                user: likes[index],
+                                isBlurred: !isSubscribed,
+                                isBlockedByMe:
+                                    blockedIds.contains(
+                                      likes[index].id.toString(),
+                                    ) ||
+                                    likes[index].isBlocked,
+                                isBlockedByOther: likes[index].isBlockedByOther,
+                                onTap: () => _handleTap(
+                                  context,
+                                  likes[index],
+                                  isSubscribed,
+                                ),
+                              ),
+                              childCount: likes.length,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
+                if (showUnlockButton)
+                  Positioned(
+                    left: 20,
+                    right: 20,
+                    bottom: 16,
+                    child: Container(
+                      height: AppSizes.buttonHeight + 2,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: AppRadius.circular,
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.65),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          AppColors.primaryGlow(opacity: 0.35, blur: 20),
+                        ],
+                      ),
+                      child: Material(
+                        color: AppColors.transparent,
+                        child: InkWell(
+                          borderRadius: AppRadius.circular,
+                          onTap: () => showSubscriptionPromptSheet(
+                            context,
+                            isSuperlike: false,
+                          ),
+                          child: const Center(
+                            child: AppText(
+                              title: AppStrings.seeWhoLikesYou,
+                              fontFamily: AppFonts.urbanistBold,
+                              fontSize: AppFontSize.lg,
+                              color: AppColors.onPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
-            if (showUnlockButton)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 16,
-                child: Container(
-                  height: AppSizes.buttonHeight + 2,
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white : AppColors.plum,
-                    borderRadius: AppRadius.circular,
-                    boxShadow: [AppColors.softShadow(opacity: 0.3, blur: 20)],
-                  ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: AppRadius.circular,
-                      onTap: () => showSubscriptionPromptSheet(context, isSuperlike: false),
-                      child: Center(
-                        child: AppText(
-                          title: 'See Who Likes You',
-                          fontFamily: AppFonts.urbanistBold,
-                          fontSize: AppFontSize.lg,
-                          color: isDark ? AppColors.plum : Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -164,17 +252,32 @@ class _EmptyLikes extends StatelessWidget {
       padding: const EdgeInsets.only(top: 60, bottom: 100),
       child: Column(
         children: [
-          Icon(Icons.favorite_border_rounded, size: 48, color: AppColors.textHint(isDark)),
+          Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: 0.35),
+              ),
+            ),
+            child: const Icon(
+              Icons.favorite_border_rounded,
+              size: 36,
+              color: AppColors.primary,
+            ),
+          ),
           AppSpacing.h16,
           AppText(
-            title: 'No likes yet',
+            title: AppStrings.noLikesTitle,
             fontFamily: AppFonts.urbanistSemiBold,
             fontSize: AppFontSize.lg,
             color: AppColors.textPrimary(isDark),
           ),
           AppSpacing.h4,
           AppText(
-            title: 'Keep swiping — your likes will show up here.',
+            title: AppStrings.noLikesBody,
             textAlign: TextAlign.center,
             fontFamily: AppFonts.urbanistReg,
             fontSize: AppFontSize.sm,
@@ -242,9 +345,20 @@ class _LikeCardState extends ConsumerState<_LikeCard> {
 
     return GestureDetector(
       onTap: isBlockedAny ? null : widget.onTap,
-      child: ClipRRect(
-        borderRadius: AppRadius.card,
-        child: Stack(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: AppRadius.card,
+          border: Border.all(
+            color: AppColors.gold.withValues(alpha: isDark ? 0.24 : 0.36),
+            width: 1.2,
+          ),
+          boxShadow: [
+            AppColors.softShadow(opacity: isDark ? 0.28 : 0.10, blur: 16),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: AppRadius.card,
+          child: Stack(
           fit: StackFit.expand,
           children: [
             if (photoUrl.isNotEmpty)
@@ -456,6 +570,7 @@ class _LikeCardState extends ConsumerState<_LikeCard> {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );

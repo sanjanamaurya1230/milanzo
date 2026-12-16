@@ -3,6 +3,7 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
+import 'package:date_your_love/featured/swipe/widgets/send_msg_screen.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
 
@@ -394,7 +395,25 @@ class SwipeCardState extends State<SwipeCard>
               Positioned(
                 right: 16,
                 bottom: 22,
-                child: _BoostUpButton(onTap: widget.onTapUp),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CardMessageButton(
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SendMessageScreen(
+                              profile: p,
+                              photos: photos,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    AppSpacing.h10,
+                    _BoostUpButton(onTap: widget.onTapUp),
+                  ],
+                ),
               ),
               Positioned(
                 top: 44,
@@ -575,6 +594,38 @@ class _FactDot extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.7),
           shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+class _CardMessageButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _CardMessageButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        width: 44,
+        decoration: BoxDecoration(
+          gradient: AppColors.primaryGradient,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: AppColors.gold.withValues(alpha: 0.78),
+            width: 1.4,
+          ),
+          boxShadow: [
+            AppColors.primaryGlow(opacity: 0.42, blur: 14),
+          ],
+        ),
+        child: const Icon(
+          Icons.chat_bubble_rounded,
+          color: AppColors.onPrimary,
+          size: AppSizes.iconSm + 1,
         ),
       ),
     );

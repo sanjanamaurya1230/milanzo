@@ -3,6 +3,7 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
+import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
@@ -10,6 +11,7 @@ import 'package:date_your_love/featured/swipe/widgets/match_sheet.dart';
 import 'package:date_your_love/featured/swipe/widgets/swipe_card.dart';
 import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -171,12 +173,42 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
   Widget build(BuildContext context) {
     final isDark = ref.watch(isDarkModeProvider);
     final swipeAsync = ref.watch(swipeProvider);
+    final w = context.screenWidth;
+    final glowSize = w * 0.65;
 
     return Scaffold(
-      backgroundColor: AppColors.bg(isDark),
-      body: SafeArea(
-        bottom: false,
-        child: swipeAsync.when(
+      body: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: isDark
+                  ? AppColors.duskGradient
+                  : AppColors.splashGradient,
+            ),
+          ),
+          Positioned(
+            top: -glowSize * 0.35,
+            right: -glowSize * 0.28,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.goldLight.withValues(alpha: isDark ? 0.08 : 0.24),
+            ),
+          ),
+          Positioned(
+            bottom: -glowSize * 0.3,
+            left: -glowSize * 0.3,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.primaryLight.withValues(
+                alpha: isDark ? 0.12 : 0.18,
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: swipeAsync.when(
           loading: () => _FetchingNearbyView(isDark: isDark),
           error: (error, stackTrace) => _SwipeErrorView(
             isDark: isDark,
@@ -209,6 +241,8 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
             );
           },
         ),
+          ),
+        ],
       ),
     );
   }
@@ -256,19 +290,10 @@ class _FetchingNearbyViewState extends State<_FetchingNearbyView>
                       for (final delay in _ringDelays)
                         _PulseRing(
                           progress: (_pulseController.value + delay) % 1.0,
-                          color: AppColors.primary,
+                          color: AppColors.gold,
                         ),
-                      Container(
-                        height: 64,
-                        width: 64,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.primary,
-                          boxShadow: [
-                            AppColors.primaryGlow(opacity: isDark ? 0.4 : 0.28, blur: 20),
-                          ],
-                        ),
-                        child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 30),
+                      MilanzoEmblemBadge(
+                        size: (context.screenWidth * 0.18).clamp(60.0, 76.0),
                       ),
                     ],
                   );
@@ -405,13 +430,49 @@ class _SwipeDeckView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deck = state.deck;
+    final w = context.screenWidth;
+    final emblemSize = (w * 0.105).clamp(36.0, 44.0);
 
     return Column(
       children: [
-        // _FilterBar(isDark: isDark, selected: filterIndex, onSelect: onFilterSelect),
-        AppSpacing.h12,
-        _PageDots(count: deck.isNotEmpty ? deck.first.photoCount : 1),
-        AppSpacing.h12,
+        Padding(
+          padding: EdgeInsets.fromLTRB(w * 0.045, 6, w * 0.045, 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  MilanzoEmblemBadge(size: emblemSize),
+                  AppSpacing.w8,
+                  AppText(
+                    title: AppStrings.appName,
+                    fontFamily: AppFonts.frauncesSemiBold,
+                    fontSize: AppFontSize.xl,
+                    color: AppColors.textPrimary(isDark),
+                    letterSpacing: 0.3,
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.card(isDark).withValues(alpha: 0.85),
+                  borderRadius: AppRadius.circular,
+                  border: Border.all(
+                    color: isDark
+                        ? AppColors.border(isDark)
+                        : AppColors.gold.withValues(alpha: 0.32),
+                  ),
+                ),
+                child: _PageDots(
+                  count: deck.isNotEmpty ? deck.first.photoCount : 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+        AppSpacing.h6,
         Expanded(
           child: FadeTransition(
             opacity: entranceFade,
@@ -737,7 +798,7 @@ class _ActionBar extends StatelessWidget {
         ),
         _ActionButton(
           icon: Icons.star_rounded,
-          accent: const Color(0xFF3AB0FF),
+          accent: AppColors.superLike,
           isDark: isDark,
           size: 62,
           iconSize: 30,
@@ -801,10 +862,10 @@ class _ActionButtonState extends State<_ActionButton> {
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
-    final bg = isDark ? const Color(0xCC1C1C1C) : AppColors.surface(isDark);
+    final bg = AppColors.card(isDark).withValues(alpha: isDark ? 0.90 : 0.96);
     final border = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : widget.accent.withValues(alpha: 0.22);
+        ? AppColors.gold.withValues(alpha: 0.22)
+        : widget.accent.withValues(alpha: 0.28);
 
     return GestureDetector(
       onTapDown: (_) => _setPressed(true),

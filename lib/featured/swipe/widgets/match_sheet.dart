@@ -2,10 +2,14 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
+import 'package:date_your_love/core/constant/app_string.dart';
+import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
 import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
+import 'package:date_your_love/shared/buttons/app_button.dart';
+import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,8 +21,8 @@ Future<void> showMatchCelebrationSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.8),
+    backgroundColor: AppColors.transparent,
+    barrierColor: AppColors.overlay,
     builder: (_) => MatchCelebrationSheet(
       matchedName: matchedName,
       matchedImageUrl: matchedImageUrl,
@@ -36,23 +40,25 @@ class MatchCelebrationSheet extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<MatchCelebrationSheet> createState() => _MatchCelebrationSheetState();
+  ConsumerState<MatchCelebrationSheet> createState() =>
+      _MatchCelebrationSheetState();
 }
 
 class _MatchCelebrationSheetState extends ConsumerState<MatchCelebrationSheet>
     with SingleTickerProviderStateMixin {
   late final AnimationController _animController = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 750),
+    duration: const Duration(milliseconds: 520),
   );
 
-  late final Animation<double> _scaleAnim = Tween<double>(begin: 0.6, end: 1.0).animate(
-    CurvedAnimation(parent: _animController, curve: Curves.elasticOut),
+  late final Animation<double> _scaleAnim =
+      Tween<double>(begin: 0.88, end: 1.0).animate(
+    CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
   );
 
   late final Animation<double> _fadeAnim = CurvedAnimation(
     parent: _animController,
-    curve: Curves.easeIn,
+    curve: Curves.easeOut,
   );
 
   @override
@@ -81,104 +87,128 @@ class _MatchCelebrationSheetState extends ConsumerState<MatchCelebrationSheet>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final myPhotos = ref.watch(editProfileProvider).photos;
     final myAvatar = myPhotos.firstWhere((p) => p != null, orElse: () => null);
+    final w = context.screenWidth;
+    final avatarSize = (w * 0.25).clamp(88.0, 106.0);
 
     return ScaleTransition(
       scale: _scaleAnim,
       child: FadeTransition(
         opacity: _fadeAnim,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            w * 0.06,
+            14,
+            w * 0.06,
+            MediaQuery.of(context).padding.bottom + 24,
+          ),
+          decoration: BoxDecoration(
+            gradient: isDark
+                ? AppColors.duskGradient
+                : AppColors.splashGradient,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(
+              top: BorderSide(
+                color: AppColors.gold.withValues(alpha: 0.45),
+                width: 1.2,
+              ),
+            ),
+            boxShadow: [
+              AppColors.softShadow(opacity: 0.25, blur: 24),
+            ],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [AppColors.primary, Color(0xFF3AB0FF)],
-                ).createShader(bounds),
-                child: const Text(
-                  "IT'S A MATCH!",
-                  style: TextStyle(
-                    fontFamily: AppFonts.frauncesSemiBold,
-                    fontSize: 34,
-                    color: Colors.white,
-                    letterSpacing: 1.5,
-                  ),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border(isDark),
+                  borderRadius: AppRadius.circular,
                 ),
               ),
-              AppSpacing.h10,
-              Text(
-                'You and ${widget.matchedName} liked each other.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: AppFonts.urbanistMed,
-                  fontSize: AppFontSize.md,
-                  color: Colors.white70,
-                ),
-              ),
-              AppSpacing.h28,
+              AppSpacing.h24,
               SizedBox(
-                height: 130,
+                height: avatarSize + 8,
+                width: avatarSize * 2.05,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Positioned(left: 40, child: _AvatarCircle(imageUrl: myAvatar)),
-                    Positioned(right: 40, child: _AvatarCircle(imageUrl: widget.matchedImageUrl)),
+                    Positioned(
+                      left: 0,
+                      child: _AvatarCircle(
+                        imageUrl: myAvatar,
+                        size: avatarSize,
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      child: _AvatarCircle(
+                        imageUrl: widget.matchedImageUrl,
+                        size: avatarSize,
+                      ),
+                    ),
                     Container(
-                      height: 48,
-                      width: 48,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
+                      height: 38,
+                      width: 38,
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.goldLight,
+                          width: 1.5,
+                        ),
                         boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary,
-                            blurRadius: 18,
-                            spreadRadius: 2,
-                          ),
+                          AppColors.primaryGlow(opacity: 0.4, blur: 12),
                         ],
                       ),
-                      child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 24),
+                      child: const Icon(
+                        Icons.favorite_rounded,
+                        color: AppColors.onPrimary,
+                        size: AppSizes.iconSm,
+                      ),
                     ),
                   ],
                 ),
               ),
-              AppSpacing.h32,
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: AppRadius.circular),
-                  ),
-                  onPressed: () {
-                    ref.read(bottomNavProvider.notifier).select(3);
-                    ref.read(chatRoomsProvider.notifier).refresh();
-                    ref.read(matchesProvider.notifier).silentRefresh();
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text(
-                    'Send a message',
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistBold,
-                      fontSize: AppFontSize.md,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+              AppSpacing.h20,
+              AppText(
+                title: AppStrings.itsAMatch,
+                fontFamily: AppFonts.frauncesSemiBold,
+                fontSize: AppFontSize.heading,
+                color: AppColors.textPrimary(isDark),
               ),
-              AppSpacing.h12,
+              AppSpacing.h6,
+              AppText(
+                title: AppStrings.matchedSubtitle(widget.matchedName),
+                textAlign: TextAlign.center,
+                fontFamily: AppFonts.urbanistMed,
+                fontSize: AppFontSize.md,
+                color: AppColors.textSecondary(isDark),
+              ),
+              AppSpacing.h24,
+              AppButton(
+                label: AppStrings.sendAMessage,
+                icon: Icons.chat_bubble_rounded,
+                onPressed: () {
+                  ref.read(bottomNavProvider.notifier).select(3);
+                  ref.read(chatRoomsProvider.notifier).refresh();
+                  ref.read(matchesProvider.notifier).silentRefresh();
+                  Navigator.of(context).pop();
+                },
+              ),
+              AppSpacing.h8,
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Keep Swiping',
-                  style: TextStyle(
-                    fontFamily: AppFonts.urbanistSemiBold,
-                    fontSize: AppFontSize.sm,
-                    color: Colors.white70,
-                  ),
+                child: AppText(
+                  title: AppStrings.keepSwiping,
+                  fontFamily: AppFonts.urbanistSemiBold,
+                  fontSize: AppFontSize.sm,
+                  color: AppColors.textSecondary(isDark),
                 ),
               ),
             ],
@@ -191,23 +221,39 @@ class _MatchCelebrationSheetState extends ConsumerState<MatchCelebrationSheet>
 
 class _AvatarCircle extends StatelessWidget {
   final String? imageUrl;
-  const _AvatarCircle({required this.imageUrl});
+  final double size;
+  const _AvatarCircle({required this.imageUrl, required this.size});
 
   @override
   Widget build(BuildContext context) {
     final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
     return Container(
-      height: 110,
-      width: 110,
+      height: size,
+      width: size,
+      padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 3),
-        image: hasImage
-            ? DecorationImage(image: NetworkImage(imageUrl!), fit: BoxFit.cover)
-            : null,
-        color: hasImage ? null : Colors.white24,
+        gradient: AppColors.goldGradient,
+        boxShadow: [
+          AppColors.goldGlow(opacity: 0.26, blur: 12),
+        ],
       ),
-      child: hasImage ? null : const Icon(Icons.person, color: Colors.white70, size: 40),
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          image: hasImage
+              ? DecorationImage(image: NetworkImage(imageUrl!), fit: BoxFit.cover)
+              : null,
+          color: hasImage ? null : AppColors.darkCard,
+        ),
+        child: hasImage
+            ? null
+            : const Icon(
+                Icons.person,
+                color: AppColors.onPrimary,
+                size: 36,
+              ),
+      ),
     );
   }
-}
+}

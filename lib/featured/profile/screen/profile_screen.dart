@@ -12,6 +12,7 @@ import 'package:date_your_love/featured/profile/screen/edit_profile_screen.dart'
 import 'package:date_your_love/featured/profile/screen/plans_screen/plans_detail_screen.dart';
 import 'package:date_your_love/featured/profile/screen/setting_screen.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,18 +23,50 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = ref.watch(isDarkModeProvider);
     final profileAsync = ref.watch(profileProvider);
+    final glowSize = context.screenWidth * 0.65;
 
     return Scaffold(
-      backgroundColor: AppColors.bg(isDark),
-      body: SafeArea(
-        child: profileAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _ProfileErrorView(
-            isDark: isDark,
-            onRetry: () => ref.read(profileProvider.notifier).refresh(),
+      body: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: isDark
+                  ? AppColors.duskGradient
+                  : AppColors.splashGradient,
+            ),
           ),
-          data: (profile) => _ProfileBody(isDark: isDark, name: profile?.firstName ?? ''),
-        ),
+          Positioned(
+            top: -glowSize * 0.35,
+            right: -glowSize * 0.28,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.goldLight.withValues(alpha: isDark ? 0.08 : 0.24),
+            ),
+          ),
+          Positioned(
+            bottom: -glowSize * 0.3,
+            left: -glowSize * 0.3,
+            child: AmbientGlow(
+              size: glowSize,
+              color: AppColors.primaryLight.withValues(
+                alpha: isDark ? 0.12 : 0.18,
+              ),
+            ),
+          ),
+          SafeArea(
+            child: profileAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _ProfileErrorView(
+                isDark: isDark,
+                onRetry: () => ref.read(profileProvider.notifier).refresh(),
+              ),
+              data: (profile) =>
+                  _ProfileBody(isDark: isDark, name: profile?.firstName ?? ''),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -83,54 +116,101 @@ class _ProfileBody extends ConsumerWidget {
     final percent = state.completionPercent;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 40),
+      padding: EdgeInsets.fromLTRB(
+        context.screenWidth * 0.04,
+        12,
+        context.screenWidth * 0.04,
+        40,
+      ),
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            CircleAvatar(
-              radius: 34,
-              backgroundColor: AppColors.card(isDark),
-              backgroundImage: avatar != null ? NetworkImage(avatar) : null,
-              child: avatar == null
-                  ? Icon(Icons.person, color: AppColors.textHint(isDark), size: 30)
-                  : null,
+            Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.goldGradient,
+                boxShadow: [
+                  AppColors.goldGlow(opacity: 0.28, blur: 14),
+                ],
+              ),
+              child: CircleAvatar(
+                radius: 34,
+                backgroundColor: AppColors.card(isDark),
+                backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+                child: avatar == null
+                    ? Icon(
+                        Icons.person,
+                        color: AppColors.textHint(isDark),
+                        size: 30,
+                      )
+                    : null,
+              ),
             ),
             AppSpacing.w12,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name.isNotEmpty ? name : 'Your Profile',
-                      style: TextStyle(
-                          fontFamily: AppFonts.urbanistExtraBold,
-                          fontSize: AppFontSize.xxl,
-                          color: AppColors.textPrimary(isDark))),
+                  Text(
+                    name.isNotEmpty ? name : 'Your Profile',
+                    style: TextStyle(
+                      fontFamily: AppFonts.frauncesSemiBold,
+                      fontSize: AppFontSize.xxl,
+                      color: AppColors.textPrimary(isDark),
+                    ),
+                  ),
                   AppSpacing.h8,
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const EditProfileScreen(),
+                      ),
                     ),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white : AppColors.textPrimary(isDark),
-                        borderRadius: AppRadius.circular,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 9,
                       ),
-                      child: AppText(title: 'Edit profile',
-                              fontFamily: AppFonts.urbanistBold,
-                              fontSize: AppFontSize.sm,
-                              color: isDark ? Colors.black : Colors.white),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: AppRadius.circular,
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.55),
+                        ),
+                        boxShadow: [
+                          AppColors.primaryGlow(opacity: 0.25, blur: 12),
+                        ],
+                      ),
+                      child: const AppText(
+                        title: 'Edit profile',
+                        fontFamily: AppFonts.urbanistBold,
+                        fontSize: AppFontSize.sm,
+                        color: AppColors.onPrimary,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.card(isDark).withValues(alpha: 0.9),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: isDark ? 0.24 : 0.35),
+                ),
               ),
-              icon: Icon(Icons.settings_outlined, color: AppColors.textPrimary(isDark)),
+              child: IconButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                ),
+                icon: Icon(
+                  Icons.settings_outlined,
+                  color: AppColors.textPrimary(isDark),
+                ),
+              ),
             ),
           ],
         ),
@@ -246,7 +326,7 @@ class _CompletionBar extends StatelessWidget {
               width: fillWidth,
               margin: const EdgeInsets.only(top: 8),
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                gradient: AppColors.primaryGradient,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -255,9 +335,20 @@ class _CompletionBar extends StatelessWidget {
               top: 0,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppRadius.circular),
-                child: AppText(title:'$percent%',
-                        fontFamily: AppFonts.urbanistBold, fontSize: AppFontSize.xs, color: Colors.white),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  borderRadius: AppRadius.circular,
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.7),
+                    width: 0.9,
+                  ),
+                ),
+                child: AppText(
+                  title: '$percent%',
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.xs,
+                  color: AppColors.onPrimary,
+                ),
               ),
             ),
           ],
@@ -288,15 +379,27 @@ class _ChecklistTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: AppColors.card(isDark), borderRadius: AppRadius.card),
+        padding: AppPadding.md,
+        decoration: BoxDecoration(
+          color: AppColors.card(isDark).withValues(alpha: isDark ? 0.92 : 0.94),
+          borderRadius: AppRadius.card,
+          border: Border.all(
+            color: AppColors.gold.withValues(alpha: isDark ? 0.22 : 0.32),
+          ),
+          boxShadow: [
+            AppColors.softShadow(opacity: isDark ? 0.28 : 0.06, blur: 14),
+          ],
+        ),
         child: Row(
           children: [
             Container(
               height: 44,
               width: 44,
-              decoration: BoxDecoration(color: AppColors.bg(isDark), shape: BoxShape.circle),
-              child: Icon(icon, color: AppColors.textPrimary(isDark), size: 20),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 20),
             ),
             AppSpacing.w12,
             Expanded(

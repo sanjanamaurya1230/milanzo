@@ -34,10 +34,7 @@ class MilanzoLogoBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(outerRadius - borderThickness),
         child: Transform.scale(
           scale: 1.07,
-          child: Image.asset(
-            'assets/app_logo.png',
-            fit: BoxFit.cover,
-          ),
+          child: Image.asset('assets/app_logo.png', fit: BoxFit.cover),
         ),
       ),
     );
@@ -48,10 +45,7 @@ class MilanzoLogoBadge extends StatelessWidget {
 class MilanzoEmblemBadge extends StatelessWidget {
   final double size;
 
-  const MilanzoEmblemBadge({
-    super.key,
-    required this.size,
-  });
+  const MilanzoEmblemBadge({super.key, required this.size});
 
   @override
   Widget build(BuildContext context) {
@@ -78,9 +72,7 @@ class AmbientGlow extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color, color.withValues(alpha: 0)],
-        ),
+        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
       ),
     );
   }
@@ -195,84 +187,4 @@ class PulsingDots extends StatelessWidget {
       },
     );
   }
-}
-
-/// Bottom rose-pink silk wave with a champagne-gold crest.
-class BottomSilkWave extends StatelessWidget {
-  final double height;
-
-  const BottomSilkWave({super.key, required this.height});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: CustomPaint(
-        painter: BottomSilkWavePainter(),
-        size: Size.infinite,
-      ),
-    );
-  }
-}
-
-/// CustomPainter for the Milanzo rose-pink silk wave and gold rim.
-class BottomSilkWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wavePath = Path()
-      ..moveTo(0, size.height * 0.42)
-      ..quadraticBezierTo(
-        size.width * 0.28,
-        size.height * 0.12,
-        size.width * 0.56,
-        size.height * 0.38,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.82,
-        size.height * 0.62,
-        size.width,
-        size.height * 0.24,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    final fillPaint = Paint()
-      ..shader = AppColors.silkWaveGradient.createShader(
-        Rect.fromLTWH(0, 0, size.width, size.height),
-      );
-
-    canvas.drawPath(wavePath, fillPaint);
-
-    final crestPath = Path()
-      ..moveTo(0, size.height * 0.42)
-      ..quadraticBezierTo(
-        size.width * 0.28,
-        size.height * 0.12,
-        size.width * 0.56,
-        size.height * 0.38,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.82,
-        size.height * 0.62,
-        size.width,
-        size.height * 0.24,
-      );
-
-    final crestPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..shader = LinearGradient(
-        colors: [
-          AppColors.goldLight.withValues(alpha: 0.5),
-          AppColors.gold.withValues(alpha: 0.85),
-          AppColors.goldLight.withValues(alpha: 0.5),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-
-    canvas.drawPath(crestPath, crestPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

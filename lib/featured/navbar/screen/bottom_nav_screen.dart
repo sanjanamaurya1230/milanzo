@@ -493,7 +493,14 @@ class _BottomNavBar extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: AppColors.surface(isDark),
-        border: Border(top: BorderSide(color: AppColors.border(isDark))),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.gold.withValues(alpha: isDark ? 0.22 : 0.30),
+          ),
+        ),
+        boxShadow: [
+          AppColors.softShadow(opacity: isDark ? 0.35 : 0.08, blur: 18),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -509,8 +516,13 @@ class _BottomNavBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected
                     ? AppColors.primary.withValues(alpha: isDark ? 0.16 : 0.10)
-                    : Colors.transparent,
+                    : AppColors.transparent,
                 borderRadius: AppRadius.circular,
+                border: isSelected
+                    ? Border.all(
+                        color: AppColors.gold.withValues(alpha: 0.28),
+                      )
+                    : null,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
