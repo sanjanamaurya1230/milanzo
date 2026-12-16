@@ -1,0 +1,545 @@
+import 'package:date_your_love/app/app_provider.dart';
+import 'package:date_your_love/core/constant/app_colors.dart';
+import 'package:date_your_love/core/constant/app_dimensions.dart';
+import 'package:date_your_love/core/constant/app_fonts.dart';
+import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/featured/profile/model/plans_model.dart';
+import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
+import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
+import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
+import 'package:date_your_love/featured/profile/screen/edit_profile_screen.dart';
+import 'package:date_your_love/featured/profile/screen/plans_screen/plans_detail_screen.dart';
+import 'package:date_your_love/featured/profile/screen/setting_screen.dart';
+import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class ProfileScreen extends ConsumerWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(isDarkModeProvider);
+    final profileAsync = ref.watch(profileProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.bg(isDark),
+      body: SafeArea(
+        child: profileAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => _ProfileErrorView(
+            isDark: isDark,
+            onRetry: () => ref.read(profileProvider.notifier).refresh(),
+          ),
+          data: (profile) => _ProfileBody(isDark: isDark, name: profile?.firstName ?? ''),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileErrorView extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onRetry;
+  const _ProfileErrorView({required this.isDark, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 40, color: AppColors.textHint(isDark)),
+            const SizedBox(height: 12),
+            Text(
+              'Couldn\'t load your profile.',
+              style: TextStyle(
+                fontFamily: AppFonts.urbanistSemiBold,
+                fontSize: AppFontSize.md,
+                color: AppColors.textPrimary(isDark),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileBody extends ConsumerWidget {
+  final bool isDark;
+  final String name;
+  const _ProfileBody({required this.isDark, required this.name});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(editProfileProvider);
+    final avatar = state.photos.firstWhere((p) => p != null, orElse: () => null);
+    final percent = state.completionPercent;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 40),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 34,
+              backgroundColor: AppColors.card(isDark),
+              backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+              child: avatar == null
+                  ? Icon(Icons.person, color: AppColors.textHint(isDark), size: 30)
+                  : null,
+            ),
+            AppSpacing.w12,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name.isNotEmpty ? name : 'Your Profile',
+                      style: TextStyle(
+                          fontFamily: AppFonts.urbanistExtraBold,
+                          fontSize: AppFontSize.xxl,
+                          color: AppColors.textPrimary(isDark))),
+                  AppSpacing.h8,
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white : AppColors.textPrimary(isDark),
+                        borderRadius: AppRadius.circular,
+                      ),
+                      child: AppText(title: 'Edit profile',
+                              fontFamily: AppFonts.urbanistBold,
+                              fontSize: AppFontSize.sm,
+                              color: isDark ? Colors.black : Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              ),
+              icon: Icon(Icons.settings_outlined, color: AppColors.textPrimary(isDark)),
+            ),
+          ],
+        ),
+        AppSpacing.h24,
+        _CompletionBar(isDark: isDark, percent: percent),
+        AppSpacing.h8,
+        AppText(
+         title:  'Complete your profile to be seen by more people!',
+            fontFamily: AppFonts.urbanistReg,
+            fontSize: AppFontSize.sm,
+            color: AppColors.textSecondary(isDark),
+        ),
+        AppSpacing.h20,
+        _ChecklistTile(
+          isDark: isDark,
+          icon: Icons.camera_alt_outlined,
+          title: 'Add at least 3 photos',
+          subtitle: 'Get up to 2x more Likes with 6 pics.',
+          done: state.photos.where((p) => p != null).length >= 3,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+          ),
+        ),
+        AppSpacing.h12,
+        _ChecklistTile(
+          isDark: isDark,
+          icon: Icons.edit_outlined,
+          title: 'Add "About Me"',
+          subtitle: 'Get up to 25% more matches with an intro.',
+          done: state.prompt?.isNotEmpty == true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+          ),
+        ),
+        AppSpacing.h12,
+        _ChecklistTile(
+          isDark: isDark,
+          icon: Icons.format_quote_rounded,
+          title: 'Add a prompt',
+          subtitle: 'Show off your personality to spark better conversations.',
+          done: state.prompt?.isNotEmpty == true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+          ),
+        ),
+        AppSpacing.h24,
+        // Row(
+        //   children: [
+        //     Expanded(
+        //       child: _StatCard(
+        //         isDark: isDark,
+        //         icon: Icons.star_rounded,
+        //         iconColor: AppColors.superLike,
+        //         title: '0 Super Likes',
+        //         subtitle: 'Get more',
+        //       ),
+        //     ),
+        //     AppSpacing.w12,
+        //     Expanded(
+        //       child: _StatCard(
+        //         isDark: isDark,
+        //         icon: Icons.bolt_rounded,
+        //         iconColor: AppColors.primary,
+        //         title: 'My Boosts',
+        //         subtitle: 'Get more',
+        //       ),
+        //     ),
+        //     AppSpacing.w12,
+        //     Expanded(
+        //       child: _StatCard(
+        //         isDark: isDark,
+        //         icon: Icons.favorite_rounded,
+        //         iconColor: AppColors.nope,
+        //         title: 'Subscriptions',
+        //         subtitle: null,
+        //       ),
+        //     ),
+        //   ],
+        // ),
+        // AppSpacing.h24,
+        const _PlansCarousel(),
+      ],
+    );
+  }
+}
+
+class _CompletionBar extends StatelessWidget {
+  final bool isDark;
+  final int percent;
+  const _CompletionBar({required this.isDark, required this.percent});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final fillWidth = constraints.maxWidth * (percent / 100).clamp(0.03, 1.0);
+      return SizedBox(
+        height: 22,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              height: 6,
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: AppColors.divider(isDark),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOut,
+              height: 6,
+              width: fillWidth,
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Positioned(
+              left: (fillWidth - 20).clamp(0.0, constraints.maxWidth - 40),
+              top: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: AppRadius.circular),
+                child: AppText(title:'$percent%',
+                        fontFamily: AppFonts.urbanistBold, fontSize: AppFontSize.xs, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _ChecklistTile extends StatelessWidget {
+  final bool isDark;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool done;
+  final VoidCallback onTap;
+  const _ChecklistTile({
+    required this.isDark,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.done,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.card(isDark), borderRadius: AppRadius.card),
+        child: Row(
+          children: [
+            Container(
+              height: 44,
+              width: 44,
+              decoration: BoxDecoration(color: AppColors.bg(isDark), shape: BoxShape.circle),
+              child: Icon(icon, color: AppColors.textPrimary(isDark), size: 20),
+            ),
+            AppSpacing.w12,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(title: title,
+                          fontFamily: AppFonts.urbanistSemiBold,
+                          fontSize: AppFontSize.md,
+                          color: AppColors.textPrimary(isDark)),
+                  AppSpacing.h4,
+                  AppText(title: subtitle,
+                          fontFamily: AppFonts.urbanistReg,
+                          fontSize: AppFontSize.xs,
+                          height: 1.3,
+                          color: AppColors.textSecondary(isDark)),
+                ],
+              ),
+            ),
+            AppSpacing.w12,
+            Container(
+              height: 22,
+              width: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? AppColors.primary : Colors.transparent,
+                border: done ? null : Border.all(color: AppColors.border(isDark), width: 1.4),
+              ),
+              child: done ? const Icon(Icons.check, size: 14, color: Colors.white) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlansCarousel extends ConsumerStatefulWidget {
+  const _PlansCarousel();
+
+  @override
+  ConsumerState<_PlansCarousel> createState() => _PlansCarouselState();
+}
+
+class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
+  final PageController _controller = PageController(viewportFraction: 0.92);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plansAsync = ref.watch(plansProvider);
+    final activeSub = ref.watch(activeSubscriptionProvider).value;
+
+    return plansAsync.when(
+      loading: () => SizedBox(
+        height: context.screenHeight * 0.18,
+        child: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => SizedBox(
+        height: context.screenHeight * 0.06,
+        child: Center(
+          child: TextButton(
+            onPressed: () => ref.read(plansProvider.notifier).refresh(),
+            child: const AppText(title: 'Couldn\'t load plans — tap to retry'),
+          ),
+        ),
+      ),
+      data: (plans) {
+        if (plans.isEmpty) return const SizedBox.shrink();
+        return SizedBox(
+          height: context.screenHeight * 0.18,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: plans.length,
+            itemBuilder: (context, index) {
+              final plan = plans[index];
+              final isActive = activeSub != null && activeSub.planId == plan.planId;
+              return _PlanBannerCard(
+                plan: plan,
+                isActive: isActive,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PlanDetailScreen(plan: plan)),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlanBannerCard extends StatelessWidget {
+  final Plan plan;
+  final bool isActive;
+  final VoidCallback onTap;
+  const _PlanBannerCard({required this.plan, required this.isActive, required this.onTap});
+
+  LinearGradient get _gradient {
+    switch (plan.planName.toLowerCase()) {
+      case 'gold':
+        return AppColors.goldGradient;
+      case 'platinum plus':
+      case 'platinum':
+        return const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF3A3A42), Color(0xFF15151A)],
+        );
+      default: // Silver / anything else
+        return const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFD7DBE0), Color(0xFF9298A1)],
+        );
+    }
+  }
+
+  Color get _textColor {
+    final name = plan.planName.toLowerCase();
+    return (name == 'platinum plus' || name == 'platinum') ? Colors.white : AppColors.plum;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = _textColor;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 5),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: _gradient,
+          borderRadius: AppRadius.card,
+          border: isActive ? Border.all(color: Colors.white, width: 1.6) : null,
+          boxShadow: [AppColors.softShadow(opacity: 0.18, blur: 18)],
+        ),
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.workspace_premium_rounded, color: textColor, size: 20),
+                    AppSpacing.w10,
+                    Expanded(
+                      child: AppText(
+                        title: plan.planName.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        fontFamily: AppFonts.urbanistExtraBold,
+                        fontSize: AppFontSize.md,
+                        color: textColor,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    if (!isActive)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration:
+                        BoxDecoration(color: Colors.white, borderRadius: AppRadius.circular),
+                        child: AppText(
+                          title: 'From \u20b9${plan.startingPrice}',
+                          fontFamily: AppFonts.urbanistBold,
+                          fontSize: AppFontSize.xs,
+                          color: AppColors.plum,
+                        ),
+                      ),
+                  ],
+                ),
+                AppText(
+                  title: plan.description.isNotEmpty
+                      ? plan.description
+                      : '${plan.features.length} premium features included',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  fontFamily: AppFonts.urbanistMed,
+                  fontSize: AppFontSize.sm,
+                  color: textColor.withValues(alpha: 0.85),
+                  height: 1.3,
+                ),
+                Row(
+                  children: [
+                    AppText(
+                      title: '${plan.features.length} features',
+                      fontFamily: AppFonts.urbanistSemiBold,
+                      fontSize: AppFontSize.xs,
+                      color: textColor.withValues(alpha: 0.7),
+                    ),
+                    const Spacer(),
+                    AppText(
+                      title: isActive ? 'Manage Plan' : 'View Plan',
+                      fontFamily: AppFonts.urbanistBold,
+                      fontSize: AppFontSize.xs,
+                      color: textColor,
+                    ),
+                    AppSpacing.w4,
+                    Icon(Icons.arrow_forward_rounded, size: 14, color: textColor),
+                  ],
+                ),
+              ],
+            ),
+            if (isActive)
+              Positioned(
+                top: 2,
+                right: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [AppColors.softShadow(opacity: 0.2, blur: 10)],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_circle_rounded, size: 12, color: AppColors.primary),
+                      const SizedBox(width: 3),
+                      Text(
+                        'ACTIVE',
+                        style: TextStyle(
+                          fontFamily: AppFonts.urbanistExtraBold,
+                          fontSize: 9,
+                          letterSpacing: 0.4,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

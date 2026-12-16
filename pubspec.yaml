@@ -1,0 +1,107 @@
+name: date_your_love
+description: "A dating project."
+publish_to: 'none'
+
+version: 1.0.4+6
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI
+  cupertino_icons: ^1.0.9
+
+  # Networking
+  dio:
+
+  # Local Storage
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  shared_preferences:
+  audioplayers:
+  intl:
+  get_it:
+
+  # Routing
+  go_router:
+
+  # Image Picker
+  image_picker:
+  flutter_image_compress:
+  image_cropper:
+
+  # State Management
+  flutter_riverpod:
+  riverpod_annotation:
+  state_notifier:
+  socket_io_client:
+  agora_rtc_engine:
+
+  # Permissions & Location
+  permission_handler:
+  geolocator:
+  geocoding:
+
+  # Firebase
+  firebase_core:
+  firebase_messaging:
+  flutter_local_notifications: ^22.2.0
+  paytmpayments_allinonesdk:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints:
+
+  # Code Generation
+  riverpod_generator:
+  build_runner:
+  custom_lint:
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+flutter:
+  uses-material-design: true
+
+  fonts:
+    - family: Urbanist-Regular
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-Regular.ttf
+    - family: Urbanist-Medium
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-Medium.ttf
+    - family: Urbanist-SemiBold
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-SemiBold.ttf
+    - family: Urbanist-Bold
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-Bold.ttf
+    - family: Urbanist-ExtraBold
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-ExtraBold.ttf
+    - family: Urbanist-Black
+      fonts:
+        - asset: assets/fonts/urbanist/Urbanist-Black.ttf
+    - family: Fraunces-Regular
+      fonts:
+        - asset: assets/fonts/fraunces/Fraunces-Regular.ttf
+    - family: Fraunces-SemiBold
+      fonts:
+        - asset: assets/fonts/fraunces/Fraunces-SemiBold.ttf
+    - family: Fraunces-Bold
+      fonts:
+        - asset: assets/fonts/fraunces/Fraunces-Bold.ttf
+  assets:
+    - assets/app_logo.png
+    - assets/sounds/
+
+
+#storePassword=12345678
+#keyPassword=12345678
+#keyAlias=upload
+#storeFile=C:/src/jks/dateYourLove.jks

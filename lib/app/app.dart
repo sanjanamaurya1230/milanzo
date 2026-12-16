@@ -1,0 +1,107 @@
+import 'package:date_your_love/app/app_provider.dart';
+import 'package:date_your_love/app/app_theme.dart';
+import 'package:date_your_love/core/constant/app_colors.dart';
+import 'package:date_your_love/core/routes/app_router.dart';
+import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
+import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart'; // ChatRoomUser lives here — adjust if different
+import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
+import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
+import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
+import 'package:date_your_love/services/notification_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+class MyApp extends ConsumerWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+    final themeMode = ref.watch(themeProvider);
+    final locale = ref.watch(localeProvider);
+    final isDark = ref.watch(isDarkModeProvider);
+
+    ref.listen(notificationTapStreamProvider, (previous, next) {
+      next.whenData((data) => _handleNotificationTap(ref, router, data));
+    });
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: AppColors.surface(isDark),
+        systemNavigationBarDividerColor: AppColors.surface(isDark),
+        systemNavigationBarIconBrightness:
+        isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: true,
+        child: MaterialApp.router(
+          title: 'Date Your Love',
+          debugShowCheckedModeBanner: false,
+          routerConfig: router,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          locale: locale,
+        ),
+      ),
+    );
+  }
+
+  void _handleNotificationTap(
+      WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
+    final notif = AppNotificationData.fromMap(data);
+
+    switch (notif.type) {
+      case AppNotificationType.chat:
+        if (notif.roomId == null || notif.fromUserId == null) return;
+
+        List<String> photos = [];
+        if (notif.fromUserAvatar != null) {
+          // If it's already a list, use it; otherwise wrap in a list
+          if (notif.fromUserAvatar is List) {
+            photos = (notif.fromUserAvatar as List).map((e) => e.toString()).toList();
+          } else {
+            photos = [notif.fromUserAvatar!];
+          }
+        }
+
+        final otherUser = ChatRoomUser(
+          id: int.tryParse(notif.fromUserId!) ?? 0,
+          firstName: notif.fromUserName ?? '',
+          photos: photos,
+        );
+        router.push(
+          AppRoutes.chatRoom,
+          extra: ChatRoomRouteArgs(
+            roomId: notif.roomId!,
+            otherUser: otherUser,
+            canReply: notif.canReply,
+          ),
+        );
+        break;
+
+      case AppNotificationType.like:
+      case AppNotificationType.superlike:
+        ref.invalidate(likesProvider);
+        router.go(AppRoutes.bottomNav);
+        ref.read(bottomNavProvider.notifier).select(2);
+        break;
+
+      case AppNotificationType.match:
+        ref.invalidate(matchesProvider);
+        router.go(AppRoutes.bottomNav);
+        ref.read(bottomNavProvider.notifier).select(1);
+        break;
+
+      case AppNotificationType.unknown:
+        break;
+    }
+  }
+}

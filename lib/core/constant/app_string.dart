@@ -1,0 +1,118 @@
+class AppStrings {
+  AppStrings._();
+
+  static const String appName = 'Milanzo';
+  static const String taglineConnect = 'Connect';
+  static const String taglineChat = 'Chat';
+  static const String taglineForever = 'Find Your Forever';
+  static const String taglineSeparator = '  •  ';
+
+  // ── Auth / Login ──
+  static const String loginTitle = 'Find your\nperson';
+  static const String loginSubtitle =
+      'Enter your mobile number — we\'ll send you a one-time code to get started.';
+  static const String mobileNumberLabel = 'Mobile Number';
+  static const String mobileNumberHint = '98765 43210';
+  static const String countryFlag = '🇮🇳';
+  static const String defaultCountryCode = '+91';
+  static const String termsPrefix = 'By continuing, you agree to our ';
+  static const String termsOfService = 'Terms of Service';
+  static const String termsAnd = ' & ';
+  static const String privacyPolicy = 'Privacy Policy';
+  static const String termsSuffix = '.';
+  static const String continueLabel = 'Continue';
+
+  // ── Auth / OTP ──
+  static const String otpTitle = 'Enter the code';
+  static const String otpSubtitlePrefix = 'We sent a 4-digit code to ';
+  static String resendCodeIn(int seconds) =>
+      'Resend code in 00:${seconds.toString().padLeft(2, '0')}';
+  static const String resendCode = 'Resend Code';
+  static const String verifyAndContinue = 'Verify & Continue';
+
+  static const String safetyTipsHeader = 'Date Safely';
+  static const String safetyTipsNextLabel = 'Next';
+  static const String safetyTipsDoneLabel = 'Got it';
+
+  static const List<SafetyTip> safetyTips = [
+    SafetyTip(
+      icon: SafetyTipIcon.verified,
+      heading1: 'Verify it\'s really them',
+      body1:
+      'Look for the verified badge, or ask for a quick video chat '
+          'before you meet up in person.',
+      heading2: 'Meet in public, first time',
+      body2:
+      'Pick a public spot for your first date and let a friend know '
+          'where you\'ll be.',
+    ),
+    SafetyTip(
+      icon: SafetyTipIcon.money,
+      heading1: 'Is it a scam?',
+      body1:
+      'Be mindful of someone playing on your emotions or claiming '
+          'they desperately need money. It\'s okay to say "no."',
+      heading2: 'Spot a get-rich-quick scheme',
+      body2:
+      'If someone promises a big cash-out that sounds too good to be '
+          'true – it probably is. Trust your gut.',
+    ),
+    SafetyTip(
+      icon: SafetyTipIcon.phone,
+      heading1: 'Take your time, if you want',
+      body1:
+      'You can always ask someone to get Photo Verified or video '
+          'chat first before sharing too much info or meeting up.',
+      heading2: 'Unmatch, block, or report',
+      body2:
+      'If someone crosses a line, tell us. Reports are treated '
+          'confidentially. You can also block or unmatch them.',
+    ),
+  ];
+
+  static const String chatTitle = 'Chat';
+  static const String newMatchesLabel = 'New Matches';
+  static const String messagesLabel = 'Messages';
+  static const String newMatchLikesLabel = '99+ Likes';
+  static const String likesYouBadge = 'Likes you';
+  static const String yourTurnBadge = 'Your Turn';
+  static const String emptyMatchesTitle = 'Get Swiping';
+  static const String emptyMatchesBody =
+      'When you match with other users they\'ll appear here where you '
+      'can send them a message';
+
+  static String searchMatchesLabel(int count) => 'Search $count Matches';
+
+  static const String fetchingTitle = 'Finding people near you';
+  static const String fetchingBody =
+      'Hang tight while we line up your next matches…';
+
+  static const String swipeErrorTitle = 'Something went wrong';
+  static const String swipeErrorBody =
+      'We couldn\'t load people nearby. Check your connection and try '
+      'again.';
+  static const String swipeErrorRetry = 'Try again';
+
+  static const String emptyDeckTitle = 'You\'re all caught up';
+  static const String emptyDeckBody = 'Check back later for new people nearby';
+  static const String reloadDeckLabel = 'Reload deck';
+  static const List<String> swipeFilterTabs = ['Double Date', 'Astrology'];
+}
+
+enum SafetyTipIcon { verified, money, phone }
+
+class SafetyTip {
+  final SafetyTipIcon icon;
+  final String heading1;
+  final String body1;
+  final String heading2;
+  final String body2;
+
+  const SafetyTip({
+    required this.icon,
+    required this.heading1,
+    required this.body1,
+    required this.heading2,
+    required this.body2,
+  });
+}
