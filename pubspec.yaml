@@ -28,10 +28,12 @@ dependencies:
   # Routing
   go_router:
 
-  # Image Picker
+  # Image Picker & Live Selfie Verification
   image_picker:
   flutter_image_compress:
   image_cropper:
+  camera:
+  google_mlkit_face_detection:
 
   # State Management
   flutter_riverpod:

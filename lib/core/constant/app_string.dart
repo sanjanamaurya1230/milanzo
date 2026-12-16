@@ -63,6 +63,24 @@ class AppStrings {
       'Your profile is live. Real connections\nare waiting on the other side.';
   static const String startExploringLabel = 'Start Exploring';
 
+  // ── Live Selfie Verification ──
+  static const String selfieSlotLabel = 'Live Selfie';
+  static const String selfieVerifiedLabel = 'Verified';
+  static const String selfieVerifyTitle = 'Selfie Verification';
+  static const String selfieStepAlign =
+      'Align your face inside the oval & look straight';
+  static const String selfieStepTurnLeft = 'Slowly turn your head left';
+  static const String selfieStepTurnRight = 'Slowly turn your head right';
+  static const String selfieStepBlink = 'Now blink both eyes naturally';
+  static const String selfieStepHoldStill = 'Verified! Hold still, capturing…';
+  static const String selfieNoFaceHint =
+      'No face detected — center your face in good lighting';
+  static const String selfieMultipleFacesHint =
+      'Only one face should be in the frame';
+  static const String selfieCameraPermissionError =
+      'Camera permission is required for live selfie verification.';
+  static const String selfieRetryLabel = 'Try Again';
+
   static const String safetyTipsHeader = 'Date Safely';
   static const String safetyTipsNextLabel = 'Next';
   static const String safetyTipsDoneLabel = 'Got it';

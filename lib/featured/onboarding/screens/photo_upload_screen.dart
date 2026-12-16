@@ -2,9 +2,11 @@ import 'dart:io';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
+import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/featured/onboarding/provider/onboarding_data_provider.dart';
+import 'package:date_your_love/featured/onboarding/screens/selfie_verification_screen.dart';
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:date_your_love/shared/widgets/onboarding_scaffold.dart';
@@ -29,6 +31,17 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
   final ImagePicker _picker = ImagePicker();
 
   int get _filledCount => _photos.where((p) => p != null).length;
+
+  Future<void> _startSelfieVerification() async {
+    final verifiedFile = await Navigator.of(context).push<File?>(
+      MaterialPageRoute(
+        builder: (_) => const SelfieVerificationScreen(),
+      ),
+    );
+    if (verifiedFile != null && mounted) {
+      setState(() => _photos[0] = verifiedFile);
+    }
+  }
 
   Future<void> _pickImage(int index) async {
     showModalBottomSheet(
@@ -95,9 +108,18 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
             itemBuilder: (context, index) {
               final photo = _photos[index];
               final isRequired = index < PhotoUploadScreen.minRequired;
+              final isSelfieSlot = index == 0;
 
               return GestureDetector(
-                onTap: () => photo == null ? _pickImage(index) : null,
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (photo != null) return;
+                  if (isSelfieSlot) {
+                    _startSelfieVerification();
+                  } else {
+                    _pickImage(index);
+                  }
+                },
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -109,12 +131,14 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
                             ? DecorationImage(image: FileImage(photo), fit: BoxFit.cover)
                             : null,
                         border: Border.all(
-                          color: photo != null
-                              ? AppColors.border(isDark)
-                              : (isRequired
-                              ? AppColors.border(isDark)
-                              : AppColors.darkBorder),
-                          width: photo != null ? 1.6 : 1,
+                          color: isSelfieSlot
+                              ? AppColors.gold.withValues(alpha: 0.7)
+                              : (photo != null
+                                  ? AppColors.border(isDark)
+                                  : (isRequired
+                                      ? AppColors.border(isDark)
+                                      : AppColors.darkBorder)),
+                          width: (photo != null || isSelfieSlot) ? 1.6 : 1,
                         ),
                       ),
                       child: photo == null
@@ -122,25 +146,65 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            Icons.add_a_photo_rounded,
-                            color: isRequired
-                                ? Colors.black
-                                : AppColors.darkTextHint,
+                            isSelfieSlot
+                                ? Icons.face_retouching_natural_rounded
+                                : Icons.add_a_photo_rounded,
+                            color: isSelfieSlot
+                                ? AppColors.primary
+                                : (isRequired
+                                    ? Colors.black
+                                    : AppColors.darkTextHint),
                             size: 26,
                           ),
                           AppSpacing.h6,
                           AppText(
-                            title:  isRequired ? 'Required' : 'Optional',
+                            title: isSelfieSlot
+                                ? AppStrings.selfieSlotLabel
+                                : (isRequired ? 'Required' : 'Optional'),
                             fontFamily: AppFonts.urbanistMed,
                             fontSize: AppFontSize.xs,
-                            color: isRequired
-                                ? Colors.black
-                                : AppColors.darkTextHint,
+                            color: isSelfieSlot
+                                ? AppColors.primary
+                                : (isRequired
+                                    ? Colors.black
+                                    : AppColors.darkTextHint),
                           ),
                         ],
                       )
                           : null,
                     ),
+                    if (isSelfieSlot && photo != null)
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.success,
+                            borderRadius: AppRadius.circular,
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.verified_rounded,
+                                color: AppColors.onPrimary,
+                                size: 11,
+                              ),
+                              AppSpacing.w2,
+                              AppText(
+                                title: AppStrings.selfieVerifiedLabel,
+                                fontFamily: AppFonts.urbanistBold,
+                                fontSize: 10,
+                                color: AppColors.onPrimary,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (photo != null)
                       Positioned(
                         top: 6,

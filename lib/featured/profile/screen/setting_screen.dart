@@ -66,7 +66,10 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           AppSpacing.h8,
-          _HelperText(isDark: isDark, text: 'Verify a Phone Number to help secure your account.'),
+          _HelperText(
+            isDark: isDark,
+            text: 'Verify a Phone Number to help secure your account.',
+          ),
 
           AppSpacing.h32,
           _SectionHeader(isDark: isDark, text: 'Discovery Settings'),
@@ -102,12 +105,17 @@ class SettingsScreen extends ConsumerWidget {
                   inactiveTrackColor: AppColors.border(isDark),
                   thumbColor: AppColors.primary,
                   overlayColor: AppColors.primary.withValues(alpha: 0.15),
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 9,
+                  ),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Slider(
-                    value: (editState.distancePreferred ?? 50).toDouble().clamp(1, 100),
+                    value: (editState.distancePreferred ?? 50).toDouble().clamp(
+                      1,
+                      100,
+                    ),
                     min: 1,
                     max: 100,
                     // Live UI feedback while dragging — no API call yet.
@@ -157,7 +165,6 @@ class SettingsScreen extends ConsumerWidget {
           //     _NavRow(isDark: isDark, label: 'Restore Purchase', onTap: () {}),
           //   ],
           // ),
-
           AppSpacing.h32,
           _SectionHeader(isDark: isDark, text: 'Contact Us'),
           AppSpacing.h12,
@@ -188,15 +195,24 @@ class SettingsScreen extends ConsumerWidget {
                 child: SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ),
-            error: (error, _) => _HelperText(isDark: isDark, text: 'Couldn\'t load legal content.'),
+            error: (error, _) => _HelperText(
+              isDark: isDark,
+              text: 'Couldn\'t load legal content.',
+            ),
             data: (policies) {
               final items = policies.items;
               if (items.isEmpty) {
-                return _HelperText(isDark: isDark, text: 'No legal content available.');
+                return _HelperText(
+                  isDark: isDark,
+                  text: 'No legal content available.',
+                );
               }
               return _SettingsCard(
                 isDark: isDark,
@@ -220,7 +236,7 @@ class SettingsScreen extends ConsumerWidget {
           AppSpacing.h16,
           Center(
             child: AppText(
-              title: 'Date Your Love · v1.0.0',
+              title: 'Milanzo · v1.0.0',
               fontFamily: AppFonts.urbanistReg,
               fontSize: AppFontSize.xs,
               color: AppColors.textHint(isDark),
@@ -231,13 +247,18 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _divider(bool isDark) =>
-      Divider(height: 1, color: AppColors.divider(isDark), indent: 18, endIndent: 18);
+  Widget _divider(bool isDark) => Divider(
+    height: 1,
+    color: AppColors.divider(isDark),
+    indent: 18,
+    endIndent: 18,
+  );
 
   void _openPolicy(BuildContext context, PolicyItem item) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => PolicyDetailScreen(title: item.name, content: item.content),
+        builder: (_) =>
+            PolicyDetailScreen(title: item.name, content: item.content),
       ),
     );
   }
@@ -287,11 +308,14 @@ class SettingsScreen extends ConsumerWidget {
                     fontFamily: AppFonts.urbanistMed,
                     color: AppColors.textPrimary(isDark),
                   ),
-                  trailing:
-                  isSelected ? const Icon(Icons.check, color: AppColors.primary) : null,
+                  trailing: isSelected
+                      ? const Icon(Icons.check, color: AppColors.primary)
+                      : null,
                   onTap: () async {
                     Navigator.pop(sheetContext);
-                    ref.read(editProfileProvider.notifier).setInterestedIn(entry.value);
+                    ref
+                        .read(editProfileProvider.notifier)
+                        .setInterestedIn(entry.value);
                     await _persistDiscoveryChange(context, ref);
                   },
                 );
@@ -303,14 +327,19 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-
-  Future<void> _persistDiscoveryChange(BuildContext context, WidgetRef ref) async {
+  Future<void> _persistDiscoveryChange(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     try {
       await ref.read(editProfileProvider.notifier).save();
       if (context.mounted) AppToast.success(context, 'Preferences updated');
     } catch (_) {
       if (context.mounted) {
-        AppToast.error(context, 'Couldn\'t update preferences. Please try again.');
+        AppToast.error(
+          context,
+          'Couldn\'t update preferences. Please try again.',
+        );
       }
     }
   }
@@ -360,7 +389,10 @@ class _SettingsCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(color: AppColors.card(isDark)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
       ),
     );
   }
@@ -390,55 +422,61 @@ class _NavRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         child: stacked
             ? Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText(
-                    title: label,
-                    fontFamily: AppFonts.urbanistMed,
-                    fontSize: AppFontSize.sm,
-                    color: AppColors.textSecondary(isDark),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText(
+                          title: label,
+                          fontFamily: AppFonts.urbanistMed,
+                          fontSize: AppFontSize.sm,
+                          color: AppColors.textSecondary(isDark),
+                        ),
+                        const SizedBox(height: 4),
+                        if (value != null)
+                          AppText(
+                            title: value!,
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.lg,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  if (value != null)
+                  if (showChevron)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textHint(isDark),
+                    ),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(
+                    child: AppText(
+                      title: label,
+                      fontFamily: AppFonts.urbanistSemiBold,
+                      fontSize: AppFontSize.md,
+                      color: AppColors.textPrimary(isDark),
+                    ),
+                  ),
+                  if (value != null) ...[
                     AppText(
                       title: value!,
-                      fontFamily: AppFonts.urbanistBold,
-                      fontSize: AppFontSize.lg,
-                      color: AppColors.textPrimary(isDark),
+                      fontFamily: AppFonts.urbanistMed,
+                      fontSize: AppFontSize.md,
+                      color: AppColors.textSecondary(isDark),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (showChevron)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textHint(isDark),
                     ),
                 ],
               ),
-            ),
-            if (showChevron)
-              Icon(Icons.chevron_right_rounded, color: AppColors.textHint(isDark)),
-          ],
-        )
-            : Row(
-          children: [
-            Expanded(
-              child: AppText(
-                title: label,
-                fontFamily: AppFonts.urbanistSemiBold,
-                fontSize: AppFontSize.md,
-                color: AppColors.textPrimary(isDark),
-              ),
-            ),
-            if (value != null) ...[
-              AppText(
-                title: value!,
-                fontFamily: AppFonts.urbanistMed,
-                fontSize: AppFontSize.md,
-                color: AppColors.textSecondary(isDark),
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (showChevron)
-              Icon(Icons.chevron_right_rounded, color: AppColors.textHint(isDark)),
-          ],
-        ),
       ),
     );
   }
@@ -465,7 +503,9 @@ class _ThemeSelector extends ConsumerWidget {
         return Expanded(
           child: Padding(
             padding: EdgeInsets.only(
-              right: value == ThemeMode.dark ? 10 : (value == ThemeMode.light ? 10 : 0),
+              right: value == ThemeMode.dark
+                  ? 10
+                  : (value == ThemeMode.light ? 10 : 0),
             ),
             child: GestureDetector(
               onTap: () => ref.read(themeProvider.notifier).changeTheme(value),
@@ -492,14 +532,22 @@ class _ThemeSelector extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, color: isSelected ? Colors.white : AppColors.textSecondary(isDark)),
+                    Icon(
+                      icon,
+                      color: isSelected
+                          ? Colors.white
+                          : AppColors.textSecondary(isDark),
+                    ),
                     AppSpacing.h6,
                     AppText(
                       title: label,
-                      fontFamily:
-                      isSelected ? AppFonts.urbanistBold : AppFonts.urbanistSemiBold,
+                      fontFamily: isSelected
+                          ? AppFonts.urbanistBold
+                          : AppFonts.urbanistSemiBold,
                       fontSize: AppFontSize.sm,
-                      color: isSelected ? Colors.white : AppColors.textSecondary(isDark),
+                      color: isSelected
+                          ? Colors.white
+                          : AppColors.textSecondary(isDark),
                     ),
                   ],
                 ),
@@ -545,7 +593,9 @@ class _LogoutButton extends ConsumerWidget {
       builder: (dialogContext) {
         return AlertDialog(
           title: const AppText(title: 'Log out?'),
-          content: const AppText(title: 'You can always log back in with your phone number.'),
+          content: const AppText(
+            title: 'You can always log back in with your phone number.',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
@@ -554,7 +604,9 @@ class _LogoutButton extends ConsumerWidget {
             TextButton(
               onPressed: () async {
                 Navigator.pop(dialogContext);
-                await ref.read(activeSubscriptionProvider.notifier).clear(); // NEW
+                await ref
+                    .read(activeSubscriptionProvider.notifier)
+                    .clear(); // NEW
                 sl<ApiClient>().clearAuthToken();
                 await SeenMatchesStorage.clearUserSession();
                 await LocalStorage.clear();
@@ -566,10 +618,7 @@ class _LogoutButton extends ConsumerWidget {
                   context.go(AppRoutes.login);
                 }
               },
-              child: const AppText(
-                title: 'Log Out',
-                color: AppColors.error,
-              ),
+              child: const AppText(title: 'Log Out', color: AppColors.error),
             ),
           ],
         );

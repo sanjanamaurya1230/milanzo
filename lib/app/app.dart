@@ -35,14 +35,15 @@ class MyApp extends ConsumerWidget {
         statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: AppColors.surface(isDark),
         systemNavigationBarDividerColor: AppColors.surface(isDark),
-        systemNavigationBarIconBrightness:
-        isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: SafeArea(
         top: false,
         bottom: true,
         child: MaterialApp.router(
-          title: 'Date Your Love',
+          title: 'Milanzo',
           debugShowCheckedModeBanner: false,
           routerConfig: router,
           theme: AppTheme.lightTheme,
@@ -55,7 +56,10 @@ class MyApp extends ConsumerWidget {
   }
 
   void _handleNotificationTap(
-      WidgetRef ref, GoRouter router, Map<String, dynamic> data) {
+    WidgetRef ref,
+    GoRouter router,
+    Map<String, dynamic> data,
+  ) {
     final notif = AppNotificationData.fromMap(data);
 
     switch (notif.type) {
@@ -66,7 +70,9 @@ class MyApp extends ConsumerWidget {
         if (notif.fromUserAvatar != null) {
           // If it's already a list, use it; otherwise wrap in a list
           if (notif.fromUserAvatar is List) {
-            photos = (notif.fromUserAvatar as List).map((e) => e.toString()).toList();
+            photos = (notif.fromUserAvatar as List)
+                .map((e) => e.toString())
+                .toList();
           } else {
             photos = [notif.fromUserAvatar!];
           }

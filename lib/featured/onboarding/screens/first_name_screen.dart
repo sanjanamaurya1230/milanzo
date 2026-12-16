@@ -58,7 +58,6 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
     return nameValid && aboutValid;
   }
 
-
   void _onChanged(String value) {
     setState(() => _isValid = _computeValid());
   }
@@ -78,25 +77,28 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
     super.dispose();
   }
 
-
   void _onContinue() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     FocusScope.of(context).unfocus();
-    ref.read(onboardingDataProvider.notifier).updateBasicInfo(
-      firstName: _nameController.text.trim(),
-      about: _bioController.text.trim(),
-    );
+    ref
+        .read(onboardingDataProvider.notifier)
+        .updateBasicInfo(
+          firstName: _nameController.text.trim(),
+          about: _bioController.text.trim(),
+        );
     context.push(AppRoutes.dob);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor =
-    isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final subTextColor =
-    isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textColor = isDark
+        ? AppColors.darkTextPrimary
+        : AppColors.lightTextPrimary;
+    final subTextColor = isDark
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
     final counterColor = _bioLength >= _bioMaxLength
         ? AppColors.error
         : (isDark ? AppColors.darkTextHint : AppColors.lightTextHint);
@@ -105,7 +107,7 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
       step: 1,
       totalSteps: 9,
       title: "What's your\nfirst name?",
-      subtitle: "This is how you'll appear to others on Date Your Love.",
+      subtitle: "This is how you'll appear to others on Milanzo.",
       onBack: () => context.pop(),
       bottomButton: AppButton(
         label: 'Continue',
@@ -152,10 +154,14 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     decoration: BoxDecoration(
-                      color: (isDark ? AppColors.darkSurface : AppColors.lightSurface),
+                      color: (isDark
+                          ? AppColors.darkSurface
+                          : AppColors.lightSurface),
                       borderRadius: AppRadius.xs,
                       border: Border.all(
-                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : AppColors.lightBorder,
                       ),
                     ),
                     child: AppText(
@@ -172,7 +178,7 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
                 children: [
                   AppTextField(
                     hintText:
-                    'Coffee enthusiast, weekend hiker, always up for a spontaneous road trip...',
+                        'Coffee enthusiast, weekend hiker, always up for a spontaneous road trip...',
                     controller: _bioController,
                     maxLines: 4,
                     maxLength: _bioMaxLength,
@@ -210,12 +216,19 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
                   return GestureDetector(
                     onTap: () => _applyPrompt(text),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                        color: isDark
+                            ? AppColors.darkSurface
+                            : AppColors.lightSurface,
                         borderRadius: AppRadius.circular,
                         border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : AppColors.lightBorder,
                         ),
                       ),
                       child: Row(
@@ -224,7 +237,7 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
                           Text(emoji, style: const TextStyle(fontSize: 13)),
                           AppSpacing.w4,
                           AppText(
-                            title:  text.split(',').first,
+                            title: text.split(',').first,
                             fontFamily: AppFonts.urbanistSemiBold,
                             fontSize: AppFontSize.xs,
                             color: textColor,
