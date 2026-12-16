@@ -47,7 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final w = context.screenWidth;
     final h = context.screenHeight;
 
-    final badgeSize = (w * 0.15).clamp(52.0, 68.0);
+    final emblemSize = (w * 0.18).clamp(58.0, 74.0);
     final glowSize = w * 0.65;
 
     ref.listen<AsyncValue<String?>>(sendOtpProvider, (previous, next) {
@@ -110,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     SizedBox(height: h * 0.025),
                     Row(
                       children: [
-                        MilanzoLogoBadge(size: badgeSize, glowOpacity: 0.28),
+                        MilanzoEmblemBadge(size: emblemSize),
                         AppSpacing.w12,
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

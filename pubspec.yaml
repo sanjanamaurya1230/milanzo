@@ -98,6 +98,7 @@ flutter:
         - asset: assets/fonts/fraunces/Fraunces-Bold.ttf
   assets:
     - assets/app_logo.png
+    - assets/app_logo_emblem.png
     - assets/sounds/
 
 

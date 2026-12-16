@@ -8,6 +8,7 @@ import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/featured/onboarding/provider/onboarding_options_provider.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
+import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,22 +49,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     curve: const Interval(0.35, 0.9, curve: Curves.easeOut),
   );
 
-  late final Animation<Offset> _textSlide = Tween<Offset>(
-    begin: const Offset(0, 0.18),
-    end: Offset.zero,
-  ).animate(
-    CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.35, 0.95, curve: Curves.easeOutCubic),
-    ),
-  );
+  late final Animation<Offset> _textSlide =
+      Tween<Offset>(begin: const Offset(0, 0.18), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: _entranceController,
+          curve: const Interval(0.35, 0.95, curve: Curves.easeOutCubic),
+        ),
+      );
 
   late final Animation<double> _pulseScale = Tween<double>(
     begin: 0.94,
     end: 1.08,
-  ).animate(
-    CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-  );
+  ).animate(CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut));
 
   Timer? _navTimer;
 
@@ -111,7 +108,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             Container(
               width: double.infinity,
               height: double.infinity,
-              decoration: const BoxDecoration(gradient: AppColors.splashGradient),
+              decoration: const BoxDecoration(
+                gradient: AppColors.splashGradient,
+              ),
             ),
             Positioned(
               top: -topGlowSize * 0.32,
@@ -153,7 +152,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                               gradient: RadialGradient(
                                 colors: [
                                   AppColors.goldLight.withValues(alpha: 0.42),
-                                  AppColors.primaryLight.withValues(alpha: 0.16),
+                                  AppColors.primaryLight.withValues(
+                                    alpha: 0.16,
+                                  ),
                                   AppColors.transparent,
                                 ],
                                 stops: const [0.35, 0.72, 1.0],
@@ -178,15 +179,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       position: _textSlide,
                       child: Column(
                         children: [
-                          const Text(
-                            AppStrings.appName,
-                            style: TextStyle(
-                              fontFamily: AppFonts.frauncesSemiBold,
-                              fontSize: AppFontSize.title,
-                              color: AppColors.lightTextPrimary,
-                              letterSpacing: 0.4,
-                              height: 1.1,
-                            ),
+                          AppText(
+                            title: AppStrings.appName,
+                            fontFamily: AppFonts.frauncesSemiBold,
+                            fontSize: AppFontSize.title,
+                            color: AppColors.lightTextPrimary,
+                            letterSpacing: 0.4,
+                            height: 1.1,
                           ),
                           AppSpacing.h10,
                           const _TaglineRow(),

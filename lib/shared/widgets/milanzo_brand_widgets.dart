@@ -44,6 +44,26 @@ class MilanzoLogoBadge extends StatelessWidget {
   }
 }
 
+/// Text-free Milanzo M-crown emblem with transparent background.
+class MilanzoEmblemBadge extends StatelessWidget {
+  final double size;
+
+  const MilanzoEmblemBadge({
+    super.key,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/app_logo_emblem.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+}
+
 /// Soft radial ambient glow used behind hero sections and splash screens.
 class AmbientGlow extends StatelessWidget {
   final double size;
