@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
@@ -90,6 +91,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ref.watch(isDarkModeProvider);
     final w = context.screenWidth;
     final h = context.screenHeight;
 
@@ -99,17 +101,18 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final sideGlowSize = w * 0.66;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(
-        statusBarColor: AppColors.transparent,
-      ),
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: AppColors.transparent),
       child: Scaffold(
         body: Stack(
           children: [
             Container(
               width: double.infinity,
               height: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: AppColors.splashGradient,
+              decoration: BoxDecoration(
+                gradient: isDark
+                    ? AppColors.duskGradient
+                    : AppColors.splashGradient,
               ),
             ),
             Positioned(
@@ -117,7 +120,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               left: -topGlowSize * 0.25,
               child: AmbientGlow(
                 size: topGlowSize,
-                color: AppColors.goldLight.withValues(alpha: 0.30),
+                color: AppColors.goldLight.withValues(
+                  alpha: isDark ? 0.12 : 0.30,
+                ),
               ),
             ),
             Positioned(
@@ -125,7 +130,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               right: -sideGlowSize * 0.34,
               child: AmbientGlow(
                 size: sideGlowSize,
-                color: AppColors.primaryLight.withValues(alpha: 0.22),
+                color: AppColors.primaryLight.withValues(
+                  alpha: isDark ? 0.16 : 0.22,
+                ),
               ),
             ),
 
@@ -146,9 +153,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                               shape: BoxShape.circle,
                               gradient: RadialGradient(
                                 colors: [
-                                  AppColors.goldLight.withValues(alpha: 0.42),
+                                  AppColors.goldLight.withValues(
+                                    alpha: isDark ? 0.26 : 0.42,
+                                  ),
                                   AppColors.primaryLight.withValues(
-                                    alpha: 0.16,
+                                    alpha: isDark ? 0.20 : 0.16,
                                   ),
                                   AppColors.transparent,
                                 ],
@@ -178,12 +187,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             title: AppStrings.appName,
                             fontFamily: AppFonts.frauncesSemiBold,
                             fontSize: AppFontSize.title,
-                            color: AppColors.lightTextPrimary,
+                            color: AppColors.textPrimary(isDark),
                             letterSpacing: 0.4,
                             height: 1.1,
                           ),
                           AppSpacing.h10,
-                          const _TaglineRow(),
+                          _TaglineRow(isDark: isDark),
                           AppSpacing.h14,
                           IntertwinedHeartsDivider(lineWidth: w * 0.11),
                         ],
@@ -212,14 +221,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 }
 
 class _TaglineRow extends StatelessWidget {
-  const _TaglineRow();
+  final bool isDark;
+  const _TaglineRow({required this.isDark});
 
   @override
   Widget build(BuildContext context) {
-    const textStyle = TextStyle(
+    final textStyle = TextStyle(
       fontFamily: AppFonts.urbanistMed,
       fontSize: AppFontSize.sm,
-      color: AppColors.lightTextSecondary,
+      color: AppColors.textSecondary(isDark),
       letterSpacing: 0.3,
     );
     const dotStyle = TextStyle(
@@ -230,9 +240,9 @@ class _TaglineRow extends StatelessWidget {
 
     return RichText(
       textAlign: TextAlign.center,
-      text: const TextSpan(
+      text: TextSpan(
         style: textStyle,
-        children: [
+        children: const [
           TextSpan(text: AppStrings.taglineConnect),
           TextSpan(text: AppStrings.taglineSeparator, style: dotStyle),
           TextSpan(text: AppStrings.taglineChat),
