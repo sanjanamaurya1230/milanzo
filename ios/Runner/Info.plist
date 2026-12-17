@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Milanzo needs camera access for live selfie verification and profile photos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Milanzo needs microphone access for voice verification and audio calls.</string>
 </dict>
 </plist>

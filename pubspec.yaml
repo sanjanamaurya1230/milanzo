@@ -22,6 +22,8 @@ dependencies:
   hive_flutter: ^1.1.0
   shared_preferences:
   audioplayers:
+  record:
+  path_provider:
   intl:
   get_it:
 
@@ -33,7 +35,7 @@ dependencies:
   flutter_image_compress:
   image_cropper:
   camera:
-  google_mlkit_face_detection:
+  face_detection_tflite:
 
   # State Management
   flutter_riverpod:

@@ -16,6 +16,7 @@ class AppRoutes {
   static const String religionLanguage = '/onboarding/religion-language';
   static const String habits = '/onboarding/habits';
   static const String photos = '/onboarding/photos';
+  static const String voiceVerification = '/onboarding/voice-verification';
   static const String location = '/onboarding/location';
   static const String welcomeComplete = '/onboarding/welcome';
   static const String bottomNav = '/bottom_nav_screen';

@@ -9,9 +9,9 @@ import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/shared/buttons/app_back_button.dart';
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
-import 'package:flutter/foundation.dart';
+import 'package:face_detection_tflite/face_detection_tflite_native.dart';
 import 'package:flutter/material.dart';
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum _LivenessStep { alignStraight, turnLeft, turnRight, blink, verified }
@@ -24,19 +24,15 @@ class SelfieVerificationScreen extends StatefulWidget {
       _SelfieVerificationScreenState();
 }
 
-class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
+class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
+    with WidgetsBindingObserver {
   CameraController? _cameraController;
   CameraDescription? _frontCamera;
-  late final FaceDetector _faceDetector = FaceDetector(
-    options: FaceDetectorOptions(
-      enableClassification: true,
-      enableTracking: true,
-      minFaceSize: 0.25,
-      performanceMode: FaceDetectorMode.fast,
-    ),
-  );
+  FaceDetector? _faceDetector;
 
   bool _isInitializing = true;
+  bool _permissionDenied = false;
+  bool _isPermanentlyDenied = false;
   String? _errorMessage;
   bool _isProcessingFrame = false;
   bool _isCapturing = false;
@@ -50,36 +46,88 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initCamera();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !_isInitializing &&
+        _permissionDenied) {
+      _recheckPermissionOnResume();
+    }
+  }
+
+  Future<void> _recheckPermissionOnResume() async {
+    final status = await Permission.camera.status;
+    if (!mounted) return;
+    if (status.isGranted) {
+      _initCamera();
+    } else {
+      setState(() {
+        _isPermanentlyDenied =
+            status.isPermanentlyDenied || status.isRestricted;
+        _errorMessage = _isPermanentlyDenied
+            ? AppStrings.selfieCameraPermissionPermanentError
+            : AppStrings.selfieCameraPermissionError;
+      });
+    }
   }
 
   Future<void> _initCamera() async {
     setState(() {
       _isInitializing = true;
+      _permissionDenied = false;
+      _isPermanentlyDenied = false;
       _errorMessage = null;
+      _hintText = null;
       _step = _LivenessStep.alignStraight;
       _alignedFrames = 0;
       _eyesWereOpen = false;
       _sawBlinkClose = false;
     });
 
-    final status = await Permission.camera.request();
+    var status = await Permission.camera.status;
+    if (!status.isGranted &&
+        !status.isPermanentlyDenied &&
+        !status.isRestricted) {
+      status = await Permission.camera.request();
+    }
+
     if (!status.isGranted) {
       if (!mounted) return;
+      final permanentlyDenied =
+          status.isPermanentlyDenied || status.isRestricted;
       setState(() {
         _isInitializing = false;
-        _errorMessage = AppStrings.selfieCameraPermissionError;
+        _permissionDenied = true;
+        _isPermanentlyDenied = permanentlyDenied;
+        _errorMessage = permanentlyDenied
+            ? AppStrings.selfieCameraPermissionPermanentError
+            : AppStrings.selfieCameraPermissionError;
       });
       return;
     }
 
     try {
+      final previousController = _cameraController;
+      _cameraController = null;
+      await previousController?.dispose();
+
+      _faceDetector ??= await FaceDetector.create(
+        model: FaceDetectionModel.frontCamera,
+        minScore: 0.50,
+        minFaceSize: 0.15,
+        enableTracking: true,
+      );
+
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
         if (!mounted) return;
         setState(() {
           _isInitializing = false;
-          _errorMessage = AppStrings.selfieCameraPermissionError;
+          _errorMessage = AppStrings.selfieCameraInitError;
         });
         return;
       }
@@ -94,7 +142,7 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
         ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
-            ? ImageFormatGroup.nv21
+            ? ImageFormatGroup.yuv420
             : ImageFormatGroup.bgra8888,
       );
 
@@ -114,13 +162,27 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
       if (!mounted) return;
       setState(() {
         _isInitializing = false;
-        _errorMessage = AppStrings.selfieCameraPermissionError;
+        _errorMessage = AppStrings.selfieCameraInitError;
       });
     }
   }
 
+  DeviceOrientation _effectiveDeviceOrientation() {
+    final controller = _cameraController;
+    if (controller != null && controller.value.isInitialized) {
+      return controller.value.deviceOrientation;
+    }
+    if (!mounted) return DeviceOrientation.portraitUp;
+    return MediaQuery.of(context).orientation == Orientation.portrait
+        ? DeviceOrientation.portraitUp
+        : DeviceOrientation.landscapeLeft;
+  }
+
   Future<void> _onCameraFrame(CameraImage image) async {
-    if (_isProcessingFrame ||
+    final detector = _faceDetector;
+    if (detector == null ||
+        !detector.isReady ||
+        _isProcessingFrame ||
         _isCapturing ||
         _step == _LivenessStep.verified ||
         !mounted) {
@@ -129,49 +191,35 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
 
     _isProcessingFrame = true;
     try {
-      final inputImage = _toInputImage(image);
-      if (inputImage == null) return;
+      final camera = _frontCamera;
+      final CameraFrameRotation? rotation = camera == null
+          ? null
+          : rotationForFrame(
+              width: image.width,
+              height: image.height,
+              sensorOrientation: camera.sensorOrientation,
+              isFrontCamera:
+                  camera.lensDirection == CameraLensDirection.front,
+              deviceOrientation: _effectiveDeviceOrientation(),
+            );
 
-      final faces = await _faceDetector.processImage(inputImage);
+      final faces = await detector.detectFacesFromCameraImage(
+        image,
+        mode: FaceDetectionMode.full,
+        rotation: rotation,
+        maxDim: 640,
+      );
       if (!mounted) return;
 
-      _evaluateFaces(faces);
+      _evaluateFaces(faces, image.width.toDouble(), image.height.toDouble());
     } catch (_) {
-      // Ignore transient frame decode errors.
+      // Ignore transient frame errors.
     } finally {
       _isProcessingFrame = false;
     }
   }
 
-  InputImage? _toInputImage(CameraImage image) {
-    final camera = _frontCamera;
-    if (camera == null) return null;
-
-    final rotation =
-        InputImageRotationValue.fromRawValue(camera.sensorOrientation);
-    if (rotation == null) return null;
-
-    final format = InputImageFormatValue.fromRawValue(image.format.raw);
-    if (format == null) return null;
-
-    final WriteBuffer allBytes = WriteBuffer();
-    for (final plane in image.planes) {
-      allBytes.putUint8List(plane.bytes);
-    }
-    final bytes = allBytes.done().buffer.asUint8List();
-
-    return InputImage.fromBytes(
-      bytes: bytes,
-      metadata: InputImageMetadata(
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-        rotation: rotation,
-        format: format,
-        bytesPerRow: image.planes.first.bytesPerRow,
-      ),
-    );
-  }
-
-  void _evaluateFaces(List<Face> faces) {
+  void _evaluateFaces(List<Face> faces, double imgW, double imgH) {
     if (faces.isEmpty) {
       _alignedFrames = 0;
       setState(() => _hintText = AppStrings.selfieNoFaceHint);
@@ -189,7 +237,7 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
 
     switch (_step) {
       case _LivenessStep.alignStraight:
-        final isStraight = yaw.abs() <= 12 && roll.abs() <= 12;
+        final isStraight = yaw.abs() <= 15 && roll.abs() <= 15;
         if (isStraight) {
           _alignedFrames++;
           if (_alignedFrames >= 3) {
@@ -235,8 +283,8 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
         final rightOpen = face.rightEyeOpenProbability;
         if (leftOpen == null || rightOpen == null) return;
 
-        final bothOpen = leftOpen > 0.65 && rightOpen > 0.65;
-        final bothClosed = leftOpen < 0.35 && rightOpen < 0.35;
+        final bothOpen = leftOpen > 0.60 && rightOpen > 0.60;
+        final bothClosed = leftOpen < 0.40 && rightOpen < 0.40;
 
         if (!_eyesWereOpen && bothOpen) {
           _eyesWereOpen = true;
@@ -281,8 +329,9 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cameraController?.dispose();
-    _faceDetector.close();
+    _faceDetector?.dispose();
     super.dispose();
   }
 
@@ -348,13 +397,11 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
             Container(
               decoration: const BoxDecoration(gradient: AppColors.duskGradient),
             ),
-
           if (_errorMessage == null && !_isInitializing)
             CustomPaint(
               painter: _FaceOvalOverlayPainter(borderColor: _ovalColor),
               size: Size.infinite,
             ),
-
           SafeArea(
             child: Padding(
               padding: AppPadding.screen,
@@ -407,8 +454,14 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen> {
                           ),
                           AppSpacing.h20,
                           AppButton(
-                            label: AppStrings.selfieRetryLabel,
-                            onPressed: _initCamera,
+                            label: _isPermanentlyDenied
+                                ? AppStrings.openSettingsLabel
+                                : (_permissionDenied
+                                    ? AppStrings.grantPermissionLabel
+                                    : AppStrings.selfieRetryLabel),
+                            onPressed: _isPermanentlyDenied
+                                ? openAppSettings
+                                : _initCamera,
                           ),
                         ],
                       ),

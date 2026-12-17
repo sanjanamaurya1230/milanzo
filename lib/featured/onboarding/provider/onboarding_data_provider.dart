@@ -59,6 +59,16 @@ class OnboardingDataNotifier extends Notifier<OnboardingData> {
     state = state.copyWith(photos: photos);
   }
 
+  void updateVoice({
+    required File voiceFile,
+    required String voicePrompt,
+  }) {
+    state = state.copyWith(
+      voiceFile: voiceFile,
+      voicePrompt: voicePrompt,
+    );
+  }
+
   void updateLocation({
     required double? lat,
     required double? lng,

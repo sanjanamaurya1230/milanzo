@@ -71,15 +71,17 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
   void _removeImage(int index) => setState(() => _photos[index] = null);
 
   void _onFinish() {
+    if (_photos[0] == null) return;
     // Persist the picked photo files (nulls filtered out) into the provider.
     final files = _photos.whereType<File>().toList();
     ref.read(onboardingDataProvider.notifier).updatePhotos(files);
-    context.go(AppRoutes.location);
+    context.push(AppRoutes.voiceVerification);
   }
 
   @override
   Widget build(BuildContext context) {
-    final canContinue = _filledCount >= PhotoUploadScreen.minRequired;
+    final hasSelfie = _photos[0] != null;
+    final canContinue = hasSelfie && _filledCount >= PhotoUploadScreen.minRequired;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return OnboardingScaffold(
@@ -227,7 +229,39 @@ class _PhotoUploadScreenState extends ConsumerState<PhotoUploadScreen> {
               );
             },
           ),
-          AppSpacing.h24,
+          AppSpacing.h16,
+          if (!hasSelfie && _filledCount >= PhotoUploadScreen.minRequired) ...[
+            Container(
+              width: double.infinity,
+              padding: AppPadding.sm,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: AppRadius.md,
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: AppColors.primary,
+                    size: AppSizes.iconSm,
+                  ),
+                  AppSpacing.w8,
+                  Expanded(
+                    child: AppText(
+                      title: AppStrings.selfieRequiredHint,
+                      fontFamily: AppFonts.urbanistSemiBold,
+                      fontSize: AppFontSize.xs,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            AppSpacing.h12,
+          ],
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(

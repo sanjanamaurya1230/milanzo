@@ -79,7 +79,49 @@ class AppStrings {
       'Only one face should be in the frame';
   static const String selfieCameraPermissionError =
       'Camera permission is required for live selfie verification.';
+  static const String selfieCameraPermissionPermanentError =
+      'Camera permission is permanently denied. Please enable it in Settings to continue.';
+  static const String selfieCameraInitError =
+      'Unable to start camera. Please check your device camera and try again.';
   static const String selfieRetryLabel = 'Try Again';
+  static const String grantPermissionLabel = 'Grant Permission';
+  static const String openSettingsLabel = 'Open Settings';
+  static const String selfieRequiredHint =
+      'Please complete Live Selfie verification (1st photo) to continue.';
+
+  // ── Voice Verification ──
+  static const String voiceVerifyTitle = 'Voice\nverification 🎙️';
+  static const String voiceVerifySubtitle =
+      'Read the phrase below aloud in your natural voice to verify liveness.';
+  static const String voicePromptLabel = 'Read this phrase aloud';
+  static const String voiceNewPromptLabel = 'New phrase';
+  static const String voiceTapToRecord = 'Tap microphone to start recording';
+  static const String voiceRecordingNow = 'Listening… Tap again to stop';
+  static const String voiceAnalyzing =
+      'Checking liveness & AI anti-spoofing…';
+  static const String voiceVerifiedTitle = 'Voice Verified';
+  static const String voiceVerifiedBody =
+      'Natural human voice confirmed. You can continue.';
+  static const String voiceFailedTitle = 'Verification Failed';
+  static const String voiceFailedTooShort =
+      'Recording was too short or silent. Speak clearly for at least 2 seconds.';
+  static const String voiceMicPermissionDenied =
+      'Microphone permission is required for voice verification.';
+  static const String voiceMicPermissionPermanentDenied =
+      'Microphone permission is permanently denied. Please enable it in Settings to continue.';
+  static const String voiceCheckSpeech = 'Speech & Phrase Match';
+  static const String voiceCheckLiveness = 'Human Voice Liveness';
+  static const String voiceCheckAntiSpoof = 'AI / Replay Anti-Spoofing';
+  static const String voiceRetryLabel = 'Retake';
+  static const String voiceReadyToSubmit =
+      'Recording ready. Preview your voice or tap Continue.';
+  static const List<String> voicePrompts = [
+    'Real connections begin with an honest hello on Milanzo.',
+    'Good conversations start when two people show up as themselves.',
+    'Looking forward to meeting someone genuine and kind nearby.',
+    'Every great story begins with a warm smile and a true voice.',
+    'Here for real moments, meaningful chats, and authentic matches.',
+  ];
 
   static const String safetyTipsHeader = 'Date Safely';
   static const String safetyTipsNextLabel = 'Next';

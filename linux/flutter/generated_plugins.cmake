@@ -4,10 +4,13 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
+  face_detection_tflite
   file_selector_linux
+  record_linux
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  flutter_litert
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

@@ -20,6 +20,8 @@ class OnboardingData {
   final double? distancePreferredKm;
   final List<File> photos;
   final List<String> moreAbout;
+  final File? voiceFile;
+  final String? voicePrompt;
 
   const OnboardingData({
     this.email,
@@ -41,6 +43,8 @@ class OnboardingData {
     this.distancePreferredKm,
     this.photos = const [],
     this.moreAbout = const [],
+    this.voiceFile,
+    this.voicePrompt,
   });
 
   OnboardingData copyWith({
@@ -63,6 +67,8 @@ class OnboardingData {
     double? distancePreferredKm,
     List<File>? photos,
     List<String>? moreAbout,
+    File? voiceFile,
+    String? voicePrompt,
   }) {
     return OnboardingData(
       email: email ?? this.email,
@@ -84,6 +90,8 @@ class OnboardingData {
       distancePreferredKm: distancePreferredKm ?? this.distancePreferredKm,
       photos: photos ?? this.photos,
       moreAbout: moreAbout ?? this.moreAbout,
+      voiceFile: voiceFile ?? this.voiceFile,
+      voicePrompt: voicePrompt ?? this.voicePrompt,
     );
   }
 }

@@ -17,6 +17,7 @@ import 'package:date_your_love/featured/onboarding/screens/looking_for_screen.da
 import 'package:date_your_love/featured/onboarding/screens/nice_to_meet_you_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/photo_upload_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/religion_language_screen.dart';
+import 'package:date_your_love/featured/onboarding/screens/voice_verification_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/welcome_complete_screen.dart';
 import 'package:date_your_love/featured/profile/screen/help_support_screen.dart';
 import 'package:date_your_love/featured/profile/screen/report_screen.dart';
@@ -129,6 +130,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slidePage(
           key: state.pageKey,
           child: const PhotoUploadScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.voiceVerification,
+        pageBuilder: (context, state) => _slidePage(
+          key: state.pageKey,
+          child: const VoiceVerificationScreen(),
         ),
       ),
       GoRoute(
