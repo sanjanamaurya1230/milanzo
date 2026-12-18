@@ -67,11 +67,34 @@ class AppStrings {
   static const String selfieSlotLabel = 'Live Selfie';
   static const String selfieVerifiedLabel = 'Verified';
   static const String selfieVerifyTitle = 'Selfie Verification';
+  static const String selfieInstructionsSubtitle =
+      'Complete a quick live check to confirm your identity. Your selfie is private and never shown on your profile.';
+  static const String selfieInstructionsHeader = 'Before you begin';
+  static const String selfieInstructionFaceVisible =
+      'Keep your face clearly visible inside the frame.';
+  static const String selfieInstructionLookCamera =
+      'Look directly at the front camera.';
+  static const String selfieInstructionLighting =
+      'Maintain proper lighting — avoid harsh shadows.';
+  static const String selfieInstructionEyeLevel =
+      'Keep your phone steady at eye level.';
+  static const String selfieInstructionSmile =
+      'Smile naturally when instructed during the check.';
+  static const String selfieInstructionNoMask =
+      'Avoid masks, sunglasses, or anything covering your face.';
+  static const String selfiePrivacyNote =
+      'Used only for account verification — not displayed on your public profile.';
+  static const String selfieStartVerificationLabel = 'Start Selfie Verification';
+  static const String selfieRetakeLabel = 'Retake Selfie';
+  static const String selfieVerifiedTitle = 'Selfie Verified!';
+  static const String selfieVerifiedBody =
+      'Your live selfie passed all checks and will be kept private for verification only.';
   static const String selfieStepAlign =
       'Align your face inside the oval & look straight';
   static const String selfieStepTurnLeft = 'Slowly turn your head left';
   static const String selfieStepTurnRight = 'Slowly turn your head right';
-  static const String selfieStepBlink = 'Now blink both eyes naturally';
+  static const String selfieStepSmile = 'Now smile naturally';
+  static const String selfieStepBlink = 'Great! Now blink both eyes naturally';
   static const String selfieStepHoldStill = 'Verified! Hold still, capturing…';
   static const String selfieNoFaceHint =
       'No face detected — center your face in good lighting';
@@ -92,7 +115,17 @@ class AppStrings {
   // ── Voice Verification ──
   static const String voiceVerifyTitle = 'Voice\nverification 🎙️';
   static const String voiceVerifySubtitle =
-      'Read the phrase below aloud in your natural voice to verify liveness.';
+      'Choose your preferred language and read the phrase aloud to verify your voice.';
+  static const String voiceLanguageLabel = 'Select language';
+  static const String voiceLangEnglish = 'English';
+  static const String voiceLangHindi = 'हिन्दी (Hindi)';
+  static const String voiceInstructionsTitle = 'Speaking tips';
+  static const String voiceInstructionNatural =
+      'Speak naturally in your normal voice.';
+  static const String voiceInstructionClear =
+      'Speak clearly in a quiet place.';
+  static const String voiceInstructionComplete =
+      'Read the complete displayed text from start to finish.';
   static const String voicePromptLabel = 'Read this phrase aloud';
   static const String voiceNewPromptLabel = 'New phrase';
   static const String voiceTapToRecord = 'Tap microphone to start recording';
@@ -105,6 +138,14 @@ class AppStrings {
   static const String voiceFailedTitle = 'Verification Failed';
   static const String voiceFailedTooShort =
       'Recording was too short or silent. Speak clearly for at least 2 seconds.';
+  static const String voiceFailedMismatch =
+      'The spoken sentence did not match the phrase above. Please read the exact phrase aloud.';
+  static const String voiceFailedNoisy =
+      'Too much background noise detected. Please move to a quiet place and try again.';
+  static const String voiceFailedGenderMismatch =
+      'Voice pitch does not match your selected gender. Please record in your own natural voice.';
+  static const String voiceSpeechUnavailable =
+      'Speech recognition is not available on this device right now. Please try again.';
   static const String voiceMicPermissionDenied =
       'Microphone permission is required for voice verification.';
   static const String voiceMicPermissionPermanentDenied =
@@ -121,6 +162,13 @@ class AppStrings {
     'Looking forward to meeting someone genuine and kind nearby.',
     'Every great story begins with a warm smile and a true voice.',
     'Here for real moments, meaningful chats, and authentic matches.',
+  ];
+  static const List<String> voicePromptsHindi = [
+    'सच्चे रिश्तों की शुरुआत एक ईमानदार मुस्कान से होती है।',
+    'अच्छी बातचीत तब शुरू होती है जब दो लोग दिल से जुड़ते हैं।',
+    'मिलनज़ो पर सच्चे और अच्छे लोगों से मिलने के लिए उत्साहित हूँ।',
+    'हर खूबसूरत कहानी की शुरुआत एक प्यारी आवाज़ से होती है।',
+    'यहाँ सच्चे पलों और बेहतरीन मुलाकातों की तलाश में हूँ।',
   ];
 
   static const String safetyTipsHeader = 'Date Safely';

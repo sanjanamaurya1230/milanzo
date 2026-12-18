@@ -19,6 +19,7 @@ class LookingForScreen extends ConsumerStatefulWidget {
 
 class _LookingForScreenState extends ConsumerState<LookingForScreen> {
   final Set<int> _selectedIds = {};
+  bool _isLoading = false;
 
   void _toggle(int id) {
     setState(() {
@@ -26,16 +27,24 @@ class _LookingForScreenState extends ConsumerState<LookingForScreen> {
     });
   }
 
-  void _onContinue() {
-    final options = ref.read(onboardingOptionsProvider).value;
-    final titles = options?.lookingFor
-        .where((item) => _selectedIds.contains(item.id))
-        .map((item) => item.title)
-        .toList() ??
-        <String>[];
+  Future<void> _onContinue() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      final options = ref.read(onboardingOptionsProvider).value;
+      final titles = options?.lookingFor
+          .where((item) => _selectedIds.contains(item.id))
+          .map((item) => item.title)
+          .toList() ??
+          <String>[];
 
-    ref.read(onboardingDataProvider.notifier).updateLookingFor(titles);
-    context.push(AppRoutes.religionLanguage);
+      ref.read(onboardingDataProvider.notifier).updateLookingFor(titles);
+      context.push(AppRoutes.religionLanguage);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -51,6 +60,7 @@ class _LookingForScreenState extends ConsumerState<LookingForScreen> {
       onSkip: () => context.push(AppRoutes.religionLanguage),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _selectedIds.isNotEmpty ? _onContinue : null,
       ),
       child: optionsAsync.when(

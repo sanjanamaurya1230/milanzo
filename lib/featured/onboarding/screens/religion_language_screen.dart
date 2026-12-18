@@ -26,6 +26,7 @@ class _ReligionLanguageScreenState
     extends ConsumerState<ReligionLanguageScreen> {
   int? _religionId;
   final Set<int> _selectedLanguageIds = {};
+  bool _isLoading = false;
 
   String? _titleForId(List<OptionItem> list, int? id) {
     if (id == null) return null;
@@ -33,20 +34,28 @@ class _ReligionLanguageScreenState
     return match.isNotEmpty ? match.first.title : null;
   }
 
-  void _onContinue() {
-    final options = ref.read(onboardingOptionsProvider).value;
+  Future<void> _onContinue() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      final options = ref.read(onboardingOptionsProvider).value;
 
-    final religionTitle = _titleForId(options?.religions ?? const [], _religionId);
-    final languageTitles = (options?.languages ?? const [])
-        .where((lang) => _selectedLanguageIds.contains(lang.id))
-        .map((lang) => lang.title)
-        .toList();
+      final religionTitle = _titleForId(options?.religions ?? const [], _religionId);
+      final languageTitles = (options?.languages ?? const [])
+          .where((lang) => _selectedLanguageIds.contains(lang.id))
+          .map((lang) => lang.title)
+          .toList();
 
-    ref.read(onboardingDataProvider.notifier).updateReligionLanguage(
-      religion: religionTitle,
-      languages: languageTitles,
-    );
-    context.push(AppRoutes.habits);
+      ref.read(onboardingDataProvider.notifier).updateReligionLanguage(
+        religion: religionTitle,
+        languages: languageTitles,
+      );
+      context.push(AppRoutes.habits);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -62,6 +71,7 @@ class _ReligionLanguageScreenState
       onSkip: () => context.push(AppRoutes.habits),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _onContinue,
       ),
       child: optionsAsync.when(

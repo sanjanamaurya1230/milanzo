@@ -1,27 +1,35 @@
 import 'package:flutter/material.dart';
 
 /// Milanzo brand palette (white-label ready).
-/// Derived from the logo: rose-pink ribbon, champagne gold, blush background,
-/// deep wine text. All names are unchanged, so no other file needs edits.
+///
+/// Brand pink: #C61C5D, with SUBTLE gradients (two close shades), so buttons,
+/// icons, cards and text stay clearly visible on top.
+///
+/// Light mode: white / blush base + the brand pink.
+/// Dark mode : PURE BLACK / neutral greys; wherever pink appears it is the
+///             SAME brand pink as light mode.
+///
+/// All names are unchanged, so no other file needs edits.
 class AppColors {
   AppColors._();
 
-  // ── Brand / primary (rose pink from the heart ribbon) ──
-  static const Color primary = Color(0xFFE0266F);
-  static const Color primaryLight = Color(0xFFFF6FA5);
-  static const Color primaryDark = Color(0xFFA8124F);
+  // ── Brand / primary (#C61C5D) ──
+  static const Color primary = Color(0xFFC61C5D);
+  static const Color primaryLight = Color(0xFFE0457F);
+  static const Color primaryDark = Color(0xFF9A1048);
 
-  static const Color gradientStart = Color(0xFFFF4D93);
-  static const Color gradientEnd = Color(0xFFC2185B);
+  // Subtle gradient: two very close shades, not a heavy light→dark sweep.
+  static const Color gradientStart = Color(0xFFCF2264);
+  static const Color gradientEnd = Color(0xFFB81856);
   static const LinearGradient primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [gradientStart, gradientEnd],
   );
 
-  // ── Splash & silk wave gradients (derived from brand palette) ──
-  static const Color splashBgMid = Color(0xFFFFE8F0);
-  static const Color splashBgEnd = Color(0xFFFFD3E3);
+  // ── Splash & silk wave gradients (soft, low contrast) ──
+  static const Color splashBgMid = Color(0xFFFFEFF4);
+  static const Color splashBgEnd = Color(0xFFFFE1EB);
   static const LinearGradient splashGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -31,10 +39,10 @@ class AppColors {
   static const LinearGradient silkWaveGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primaryLight, primary, gradientEnd],
+    colors: [gradientStart, primary, gradientEnd],
   );
 
-  // ── Dark hero gradients (deep wine, not pure black) ──
+  // ── Dark hero gradients (pure black, no pink tint) ──
   static const Color duskStart = Color(0xFF000000);
   static const Color duskEnd = Color(0xFF1A1A1A);
   static const LinearGradient duskGradient = LinearGradient(
@@ -43,17 +51,18 @@ class AppColors {
     colors: [duskStart, duskEnd],
   );
 
+  // Black → brand pink (pink only as the accent end)
   static const LinearGradient auroraGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF000000), Color(0xFFA8124F), Color(0xFFFF4D93)],
+    colors: [Color(0xFF000000), Color(0xFF9A1048), Color(0xFFC61C5D)],
   );
 
-  // ── Accents ──
-  static const Color violet = Color(0xFF9C7A86); // muted mauve accent
-  static const Color violetLight = Color(0xFFCDB4BE);
-  static const Color gold = Color(0xFFD9A43A); // logo gold: verified / premium
-  static const Color goldLight = Color(0xFFF5D98B);
+  // ── Accents (vibrant) ──
+  static const Color violet = Color(0xFF9B2FE0); // rich purple accent
+  static const Color violetLight = Color(0xFFC77DFF);
+  static const Color gold = Color(0xFFFFB400); // vivid gold: verified / premium
+  static const Color goldLight = Color(0xFFFFC933);
   static const LinearGradient goldGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -63,31 +72,31 @@ class AppColors {
   static const Color deepPurple = Color(0xFF121212); // near-black
 
   // ── Swipe actions ──
-  static const Color like = Color(0xFF2ECC8F); // right swipe / emerald
-  static const Color nope = Color(0xFFFF4D6D); // left swipe
-  static const Color superLike = Color(0xFFF5B83D); // up swipe / gold
-  static const Color rewind = Color(0xFF9C7A86); // mauve rewind
+  static const Color like = Color(0xFF00C853); // right swipe / green
+  static const Color nope = Color(0xFFC61C5D); // left swipe / brand pink
+  static const Color superLike = Color(0xFFFFB400); // up swipe / gold
+  static const Color rewind = Color(0xFF9B2FE0); // purple rewind
 
   // ── Status ──
-  static const Color success = Color(0xFF2ECC8F);
-  static const Color error = Color(0xFFE5384F);
-  static const Color warning = Color(0xFFF5A623);
-  static const Color info = Color(0xFF9C7A86);
-  static const Color online = Color(0xFF2ECC8F);
+  static const Color success = Color(0xFF00C853);
+  static const Color error = Color(0xFFE5173F);
+  static const Color warning = Color(0xFFFFA000);
+  static const Color info = Color(0xFF1E90FF);
+  static const Color online = Color(0xFF00C853);
 
-  // ── Light theme (blush + cream) ──
-  static const Color lightBackground = Color(0xFFFFF5F8);
+  // ── Light theme (clean white base so the pink stands out) ──
+  static const Color lightBackground = Color(0xFFFFF7F9);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFF5D6E0);
+  static const Color lightBorder = Color(0xFFF0A0BD);
   static const Color lightTextPrimary = Color(0xFF2A0A14);
-  static const Color lightTextSecondary = Color(0xFF7A5564);
-  static const Color lightTextHint = Color(0xFFB899A5);
-  static const Color lightDivider = Color(0xFFF8E3EA);
-  static const Color lightShimmerBase = Color(0xFFF8E3EA);
+  static const Color lightTextSecondary = Color(0xFF8A2F4C);
+  static const Color lightTextHint = Color(0xFFC0839A);
+  static const Color lightDivider = Color(0xFFF5C2D3);
+  static const Color lightShimmerBase = Color(0xFFF3E1E8);
   static const Color lightShimmerHighlight = Color(0xFFFFFFFF);
 
-  // ── Dark theme (pure black) ──
+  // ── Dark theme (pure black, neutral greys) ──
   static const Color darkBackground = Color(0xFF000000);
   static const Color darkSurface = Color(0xFF161616);
   static const Color darkCard = Color(0xFF1E1E1E);
@@ -114,10 +123,10 @@ class AppColors {
   static const LinearGradient matchOverlay = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xE6000000), Color(0xE6E0266F)],
+    colors: [Color(0xE6000000), Color(0xE6C61C5D)],
   );
 
-  static BoxShadow primaryGlow({double opacity = 0.4, double blur = 26}) {
+  static BoxShadow primaryGlow({double opacity = 0.35, double blur = 24}) {
     return BoxShadow(
       color: primary.withValues(alpha: opacity),
       blurRadius: blur,
@@ -156,6 +165,9 @@ class AppColors {
       isDark ? darkShimmerBase : lightShimmerBase;
   static Color shimmerHighlight(bool isDark) =>
       isDark ? darkShimmerHighlight : lightShimmerHighlight;
+
+  /// Brand pink — the same in light and dark mode.
+  static Color brand(bool isDark) => primary;
 
   /// Text color on top of the primary gradient — always white.
   static const Color onPrimary = Colors.white;

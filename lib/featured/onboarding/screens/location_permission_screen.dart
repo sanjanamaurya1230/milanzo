@@ -9,6 +9,7 @@ import 'package:date_your_love/featured/onboarding/provider/register_provider.da
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -23,48 +24,134 @@ class LocationPermissionScreen extends ConsumerStatefulWidget {
 }
 
 class _LocationPermissionScreenState
-    extends ConsumerState<LocationPermissionScreen> {
+    extends ConsumerState<LocationPermissionScreen> with WidgetsBindingObserver {
   static const double _minKm = 1;
   static const double _maxKm = 100;
 
   double _distanceKm = 25;
   bool _isRequesting = false;
+  bool _isCheckingOnResume = false;
+  bool _hasLocationPermission = false;
+  bool _isPermanentlyDenied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestLocationOnEntryOrResume();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_hasLocationPermission) {
+      _requestLocationOnEntryOrResume();
+    }
+  }
+
+  Future<void> _requestLocationOnEntryOrResume() async {
+    if (_isCheckingOnResume || !mounted) return;
+    _isCheckingOnResume = true;
+    try {
+      var status = await Permission.locationWhenInUse.status;
+      if (!status.isGranted && !status.isPermanentlyDenied) {
+        status = await Permission.locationWhenInUse.request();
+      }
+      if (!mounted) return;
+
+      if (status.isGranted) {
+        setState(() {
+          _hasLocationPermission = true;
+          _isPermanentlyDenied = false;
+        });
+        return;
+      }
+
+      setState(() {
+        _hasLocationPermission = false;
+        _isPermanentlyDenied = status.isPermanentlyDenied;
+      });
+
+      if (status.isDenied && !status.isPermanentlyDenied) {
+        // User denied location permission — send out of app.
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _isCheckingOnResume = false;
+    }
+  }
 
   String get _distanceLabel =>
       _distanceKm >= _maxKm ? '${_maxKm.round()}+ km' : '${_distanceKm.round()} km';
 
   Future<void> _onAllow() async {
+    if (_isRequesting) return;
     setState(() => _isRequesting = true);
 
-    double? lat;
-    double? lng;
-
-    final status = await Permission.locationWhenInUse.request();
-
-    if (status.isGranted) {
-      try {
-        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-        if (serviceEnabled) {
-          final position = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-            ),
-          );
-          lat = position.latitude;
-          lng = position.longitude;
-        }
-      } catch (_) {
-      }
+    var status = await Permission.locationWhenInUse.status;
+    if (!status.isGranted && !status.isPermanentlyDenied) {
+      status = await Permission.locationWhenInUse.request();
     }
 
     if (!mounted) return;
 
-    if (status.isDenied || status.isPermanentlyDenied) {
-      context.showSnackBar(
-        'You can turn location on later from Settings.',
-        backgroundColor: AppColors.darkCard,
-      );
+    if (!status.isGranted) {
+      setState(() {
+        _isRequesting = false;
+        _hasLocationPermission = false;
+        _isPermanentlyDenied = status.isPermanentlyDenied;
+      });
+      if (status.isPermanentlyDenied) {
+        AppToast.error(
+          context,
+          'Location permission is required. Please enable it in Settings to continue.',
+        );
+        await openAppSettings();
+      } else {
+        await SystemNavigator.pop();
+      }
+      return;
     }
+
+    setState(() {
+      _hasLocationPermission = true;
+      _isPermanentlyDenied = false;
+    });
+
+    double? lat;
+    double? lng;
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!mounted) return;
+        setState(() => _isRequesting = false);
+        AppToast.error(
+          context,
+          'Please turn on device Location (GPS) to continue.',
+        );
+        await Geolocator.openLocationSettings();
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+        ),
+      );
+      lat = position.latitude;
+      lng = position.longitude;
+    } catch (_) {
+      // Proceed if permission is granted even when transient GPS fix fails.
+    }
+
+    if (!mounted) return;
 
     ref.read(onboardingDataProvider.notifier).updateLocation(
       lat: lat,
@@ -88,7 +175,12 @@ class _LocationPermissionScreenState
       },
       loading: () {},
       error: (error, _) {
-        AppToast.error(context, 'Something went wrong while creating your profile. Please try again.');
+        AppToast.error(
+          context,
+          error is FormatException
+              ? error.message
+              : 'Something went wrong while creating your profile. Please try again.',
+        );
       },
     );
   }
@@ -217,7 +309,9 @@ class _LocationPermissionScreenState
               AppSpacing.h32,
 
               AppButton(
-                label: 'Allow & Continue',
+                label: _isPermanentlyDenied
+                    ? 'Enable Location in Settings'
+                    : 'Allow & Continue',
                 isLoading: _isRequesting,
                 onPressed: _isRequesting ? null : _onAllow,
               ),

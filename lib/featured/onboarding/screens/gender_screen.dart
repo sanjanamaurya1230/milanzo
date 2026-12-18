@@ -25,6 +25,7 @@ class _GenderScreenState extends ConsumerState<GenderScreen> {
   ];
 
   late Gender? _selected = _fromLabel(ref.read(onboardingDataProvider).gender);
+  bool _isLoading = false;
 
   Gender? _fromLabel(String? label) {
     if (label == null) return null;
@@ -37,10 +38,17 @@ class _GenderScreenState extends ConsumerState<GenderScreen> {
   String _labelOf(Gender gender) =>
       _options.firstWhere((o) => o.$1 == gender).$2;
 
-  void _onContinue() {
-    if (_selected == null) return;
-    ref.read(onboardingDataProvider.notifier).updateGender(_labelOf(_selected!));
-    context.push(AppRoutes.interestedIn);
+  Future<void> _onContinue() async {
+    if (_selected == null || _isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      ref.read(onboardingDataProvider.notifier).updateGender(_labelOf(_selected!));
+      context.push(AppRoutes.interestedIn);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -53,6 +61,7 @@ class _GenderScreenState extends ConsumerState<GenderScreen> {
       onBack: () => context.pop(),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _selected != null ? _onContinue : null,
       ),
       child: Column(

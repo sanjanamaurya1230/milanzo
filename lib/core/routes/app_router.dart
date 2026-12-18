@@ -2,10 +2,11 @@ import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/featured/auth/screen/add_email_screen.dart';
 import 'package:date_your_love/featured/auth/screen/login_screen.dart';
 import 'package:date_your_love/featured/auth/screen/otp_screen.dart';
-import 'package:date_your_love/featured/call/screen/incoming_call_screen.dart';
-import 'package:date_your_love/featured/call/screen/video_call_screen.dart';
+// import 'package:date_your_love/featured/call/screen/incoming_call_screen.dart';
+// import 'package:date_your_love/featured/call/screen/video_call_screen.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/navbar/screen/bottom_nav_screen.dart';
+import 'package:date_your_love/featured/onboarding/screens/age_preference_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/dob_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/first_name_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/gender_screen.dart';
@@ -17,6 +18,7 @@ import 'package:date_your_love/featured/onboarding/screens/looking_for_screen.da
 import 'package:date_your_love/featured/onboarding/screens/nice_to_meet_you_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/photo_upload_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/religion_language_screen.dart';
+import 'package:date_your_love/featured/onboarding/screens/selfie_verification_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/voice_verification_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/welcome_complete_screen.dart';
 import 'package:date_your_love/featured/profile/screen/help_support_screen.dart';
@@ -91,6 +93,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.agePreference,
+        pageBuilder: (context, state) => _slidePage(
+          key: state.pageKey,
+          child: const AgePreferenceScreen(),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.niceToMeetYou,
         pageBuilder: (context, state) => _slidePage(
           key: state.pageKey,
@@ -130,6 +139,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slidePage(
           key: state.pageKey,
           child: const PhotoUploadScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.selfieVerification,
+        pageBuilder: (context, state) => _slidePage(
+          key: state.pageKey,
+          child: const SelfieVerificationScreen(),
         ),
       ),
       GoRoute(
@@ -174,20 +190,20 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: const BottomNavScreen(),
         ),
       ),
-      GoRoute(
-        path: AppRoutes.incomingCall,
-        pageBuilder: (context, state) => _fadePage(
-          key: state.pageKey,
-          child: const IncomingCallScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.videoCall,
-        pageBuilder: (context, state) => _fadePage(
-          key: state.pageKey,
-          child: const VideoCallScreen(),
-        ),
-      ),
+      // GoRoute(
+      //   path: AppRoutes.incomingCall,
+      //   pageBuilder: (context, state) => _fadePage(
+      //     key: state.pageKey,
+      //     child: const IncomingCallScreen(),
+      //   ),
+      // ),
+      // GoRoute(
+      //   path: AppRoutes.videoCall,
+      //   pageBuilder: (context, state) => _fadePage(
+      //     key: state.pageKey,
+      //     child: const VideoCallScreen(),
+      //   ),
+      // ),
       GoRoute(
         path: AppRoutes.chatRoom,
         pageBuilder: (context, state) {

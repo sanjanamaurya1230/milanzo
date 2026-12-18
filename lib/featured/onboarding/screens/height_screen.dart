@@ -29,6 +29,7 @@ class _HeightScreenState extends ConsumerState<HeightScreen> {
       (ref.read(onboardingDataProvider).heightCm ?? 170) - _minCm;
   late final FixedExtentScrollController _controller =
   FixedExtentScrollController(initialItem: _selectedIndex);
+  bool _isLoading = false;
 
   String _label(int cm) {
     final totalInches = cm / 2.54;
@@ -37,9 +38,17 @@ class _HeightScreenState extends ConsumerState<HeightScreen> {
     return '$cm cm ($feet\' $inches")';
   }
 
-  void _onContinue() {
-    ref.read(onboardingDataProvider.notifier).updateHeight(_values[_selectedIndex]);
-    context.push(AppRoutes.lookingFor);
+  Future<void> _onContinue() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      ref.read(onboardingDataProvider.notifier).updateHeight(_values[_selectedIndex]);
+      context.push(AppRoutes.lookingFor);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -60,6 +69,7 @@ class _HeightScreenState extends ConsumerState<HeightScreen> {
       onBack: () => context.pop(),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _onContinue,
       ),
       child: Column(

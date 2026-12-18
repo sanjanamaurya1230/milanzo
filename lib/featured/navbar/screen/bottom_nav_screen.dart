@@ -4,9 +4,9 @@ import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
-import 'package:date_your_love/core/routes/app_routes.dart';
+// import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/storage/seen_msg_Storage.dart';
-import 'package:date_your_love/featured/call/provider/call_provider.dart';
+// import 'package:date_your_love/featured/call/provider/call_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
@@ -26,7 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:go_router/go_router.dart';
+// import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class BottomNavScreen extends ConsumerStatefulWidget {
@@ -109,7 +109,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
 
     ref.watch(chatSocketConnectionProvider);
     ref.watch(presenceProvider);
-    ref.watch(callProvider);
+    // ref.watch(callProvider);
 
     final chatRoomsAsync = ref.watch(chatRoomsProvider);
     final unreadChatCount = chatRoomsAsync.value?.fold<int>(
@@ -117,14 +117,14 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
       (sum, room) => sum + room.unreadCount,
     ) ?? 0;
 
-    ref.listen<CallUiState>(callProvider, (previous, next) {
-      final wasIdle = previous == null || previous.phase == CallPhase.idle;
-      if (wasIdle && next.phase == CallPhase.incomingRinging) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) context.push(AppRoutes.incomingCall);
-        });
-      }
-    });
+    // ref.listen<CallUiState>(callProvider, (previous, next) {
+    //   final wasIdle = previous == null || previous.phase == CallPhase.idle;
+    //   if (wasIdle && next.phase == CallPhase.incomingRinging) {
+    //     WidgetsBinding.instance.addPostFrameCallback((_) {
+    //       if (context.mounted) context.push(AppRoutes.incomingCall);
+    //     });
+    //   }
+    // });
 
     ref.listen<AsyncValue<List<MatchUser>>>(matchesProvider, (previous, next) {
       final matches = next.value;

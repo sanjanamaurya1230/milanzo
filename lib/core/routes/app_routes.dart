@@ -10,12 +10,14 @@ class AppRoutes {
   static const String dob = '/onboarding/dob';
   static const String gender = '/onboarding/gender';
   static const String interestedIn = '/onboarding/interested_in';
+  static const String agePreference = '/onboarding/age-preference';
   static const String niceToMeetYou = '/onboarding/nice-to-meet-you';
   static const String height = '/onboarding/height';
   static const String lookingFor = '/onboarding/looking-for';
   static const String religionLanguage = '/onboarding/religion-language';
   static const String habits = '/onboarding/habits';
   static const String photos = '/onboarding/photos';
+  static const String selfieVerification = '/onboarding/selfie-verification';
   static const String voiceVerification = '/onboarding/voice-verification';
   static const String location = '/onboarding/location';
   static const String welcomeComplete = '/onboarding/welcome';

@@ -96,12 +96,26 @@ class _DobScreenState extends ConsumerState<DobScreen> {
                 textAlign: TextAlign.center,
               ),
               AppSpacing.h24,
-              AppButton(
-                label: "Validate",
-                onPressed: () {
-                  ref.read(onboardingDataProvider.notifier).updateDob(_selectedDate);
-                  Navigator.of(sheetContext).pop();
-                  context.push(AppRoutes.gender);
+              StatefulBuilder(
+                builder: (context, setSheetState) {
+                  var isValidating = false;
+                  return AppButton(
+                    label: "Validate",
+                    isLoading: isValidating,
+                    onPressed: () async {
+                      if (isValidating) return;
+                      setSheetState(() => isValidating = true);
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 300),
+                      );
+                      if (!sheetContext.mounted || !mounted) return;
+                      ref
+                          .read(onboardingDataProvider.notifier)
+                          .updateDob(_selectedDate);
+                      Navigator.of(sheetContext).pop();
+                      context.push(AppRoutes.gender);
+                    },
+                  );
                 },
               ),
               AppSpacing.h12,

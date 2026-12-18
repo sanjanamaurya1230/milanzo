@@ -22,6 +22,10 @@ class OnboardingData {
   final List<String> moreAbout;
   final File? voiceFile;
   final String? voicePrompt;
+  final String? speechLanguage;
+  final File? verificationSelfie;
+  final int? minAge;
+  final int? maxAge;
 
   const OnboardingData({
     this.email,
@@ -45,6 +49,10 @@ class OnboardingData {
     this.moreAbout = const [],
     this.voiceFile,
     this.voicePrompt,
+    this.speechLanguage,
+    this.verificationSelfie,
+    this.minAge,
+    this.maxAge,
   });
 
   OnboardingData copyWith({
@@ -69,6 +77,10 @@ class OnboardingData {
     List<String>? moreAbout,
     File? voiceFile,
     String? voicePrompt,
+    String? speechLanguage,
+    File? verificationSelfie,
+    int? minAge,
+    int? maxAge,
   }) {
     return OnboardingData(
       email: email ?? this.email,
@@ -92,6 +104,10 @@ class OnboardingData {
       moreAbout: moreAbout ?? this.moreAbout,
       voiceFile: voiceFile ?? this.voiceFile,
       voicePrompt: voicePrompt ?? this.voicePrompt,
+      speechLanguage: speechLanguage ?? this.speechLanguage,
+      verificationSelfie: verificationSelfie ?? this.verificationSelfie,
+      minAge: minAge ?? this.minAge,
+      maxAge: maxAge ?? this.maxAge,
     );
   }
 }

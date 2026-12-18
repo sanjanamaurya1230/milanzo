@@ -27,6 +27,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     'Workout': null,
     'Diet': null,
   };
+  bool _isLoading = false;
 
   static const Map<String, IconData> _iconFor = {
     'Smoking': Icons.smoking_rooms_rounded,
@@ -56,16 +57,24 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     return match.isNotEmpty ? match.first.title : null;
   }
 
-  void _onContinue() {
-    final options = ref.read(onboardingOptionsProvider).value;
+  Future<void> _onContinue() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      final options = ref.read(onboardingOptionsProvider).value;
 
-    ref.read(onboardingDataProvider.notifier).updateHabits(
-      smoking: _titleForId(options?.smoking ?? const [], _answers['Smoking']),
-      drinking: _titleForId(options?.drinking ?? const [], _answers['Drinking']),
-      workout: _titleForId(options?.workout ?? const [], _answers['Workout']),
-      diet: _titleForId(options?.diet ?? const [], _answers['Diet']),
-    );
-    context.push(AppRoutes.photos);
+      ref.read(onboardingDataProvider.notifier).updateHabits(
+        smoking: _titleForId(options?.smoking ?? const [], _answers['Smoking']),
+        drinking: _titleForId(options?.drinking ?? const [], _answers['Drinking']),
+        workout: _titleForId(options?.workout ?? const [], _answers['Workout']),
+        diet: _titleForId(options?.diet ?? const [], _answers['Diet']),
+      );
+      context.push(AppRoutes.photos);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -81,6 +90,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       onSkip: () => context.push(AppRoutes.photos),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _onContinue,
       ),
       child: optionsAsync.when(

@@ -1,45 +1,56 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/featured/onboarding/models/selfie_verification_state.dart';
+import 'package:date_your_love/featured/onboarding/provider/onboarding_data_provider.dart';
+import 'package:date_your_love/featured/onboarding/widgets/selfie_verification_widgets.dart';
 import 'package:date_your_love/shared/buttons/app_back_button.dart';
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:face_detection_tflite/face_detection_tflite_native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-enum _LivenessStep { alignStraight, turnLeft, turnRight, blink, verified }
-
-class SelfieVerificationScreen extends StatefulWidget {
+class SelfieVerificationScreen extends ConsumerStatefulWidget {
   const SelfieVerificationScreen({super.key});
 
   @override
-  State<SelfieVerificationScreen> createState() =>
+  ConsumerState<SelfieVerificationScreen> createState() =>
       _SelfieVerificationScreenState();
 }
 
-class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
-    with WidgetsBindingObserver {
+class _SelfieVerificationScreenState
+    extends ConsumerState<SelfieVerificationScreen> with WidgetsBindingObserver {
   CameraController? _cameraController;
   CameraDescription? _frontCamera;
   FaceDetector? _faceDetector;
 
-  bool _isInitializing = true;
+  SelfiePhase _phase = SelfiePhase.instructions;
+  SelfieLivenessStep _step = SelfieLivenessStep.alignStraight;
+  File? _capturedFile;
+
+  bool _isStartingCamera = false;
+  bool _isInitializing = false;
   bool _permissionDenied = false;
   bool _isPermanentlyDenied = false;
   String? _errorMessage;
   bool _isProcessingFrame = false;
   bool _isCapturing = false;
+  bool _isContinuing = false;
 
-  _LivenessStep _step = _LivenessStep.alignStraight;
   String? _hintText;
   int _alignedFrames = 0;
+  int _smileFrames = 0;
   bool _eyesWereOpen = false;
   bool _sawBlinkClose = false;
 
@@ -47,12 +58,12 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initCamera();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
+        _phase == SelfiePhase.scanning &&
         !_isInitializing &&
         _permissionDenied) {
       _recheckPermissionOnResume();
@@ -75,6 +86,16 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
     }
   }
 
+  Future<void> _startVerification() async {
+    if (_isStartingCamera) return;
+    setState(() {
+      _isStartingCamera = true;
+      _phase = SelfiePhase.scanning;
+    });
+    await _initCamera();
+    if (mounted) setState(() => _isStartingCamera = false);
+  }
+
   Future<void> _initCamera() async {
     setState(() {
       _isInitializing = true;
@@ -82,10 +103,12 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
       _isPermanentlyDenied = false;
       _errorMessage = null;
       _hintText = null;
-      _step = _LivenessStep.alignStraight;
+      _step = SelfieLivenessStep.alignStraight;
       _alignedFrames = 0;
+      _smileFrames = 0;
       _eyesWereOpen = false;
       _sawBlinkClose = false;
+      _isCapturing = false;
     });
 
     var status = await Permission.camera.status;
@@ -184,7 +207,8 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
         !detector.isReady ||
         _isProcessingFrame ||
         _isCapturing ||
-        _step == _LivenessStep.verified ||
+        _step == SelfieLivenessStep.captured ||
+        _phase != SelfiePhase.scanning ||
         !mounted) {
       return;
     }
@@ -211,7 +235,7 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
       );
       if (!mounted) return;
 
-      _evaluateFaces(faces, image.width.toDouble(), image.height.toDouble());
+      _evaluateFaces(faces);
     } catch (_) {
       // Ignore transient frame errors.
     } finally {
@@ -219,14 +243,16 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
     }
   }
 
-  void _evaluateFaces(List<Face> faces, double imgW, double imgH) {
+  void _evaluateFaces(List<Face> faces) {
     if (faces.isEmpty) {
       _alignedFrames = 0;
+      _smileFrames = 0;
       setState(() => _hintText = AppStrings.selfieNoFaceHint);
       return;
     }
     if (faces.length > 1) {
       _alignedFrames = 0;
+      _smileFrames = 0;
       setState(() => _hintText = AppStrings.selfieMultipleFacesHint);
       return;
     }
@@ -236,14 +262,14 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
     final roll = face.headEulerAngleZ ?? 0.0;
 
     switch (_step) {
-      case _LivenessStep.alignStraight:
+      case SelfieLivenessStep.alignStraight:
         final isStraight = yaw.abs() <= 15 && roll.abs() <= 15;
         if (isStraight) {
           _alignedFrames++;
           if (_alignedFrames >= 3) {
             setState(() {
               _hintText = null;
-              _step = _LivenessStep.turnLeft;
+              _step = SelfieLivenessStep.turnLeft;
             });
           } else {
             setState(() => _hintText = null);
@@ -254,31 +280,50 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
         }
         break;
 
-      case _LivenessStep.turnLeft:
+      case SelfieLivenessStep.turnLeft:
         if (yaw > 16) {
           setState(() {
             _hintText = null;
-            _step = _LivenessStep.turnRight;
+            _step = SelfieLivenessStep.turnRight;
           });
         } else if (_hintText != null) {
           setState(() => _hintText = null);
         }
         break;
 
-      case _LivenessStep.turnRight:
+      case SelfieLivenessStep.turnRight:
         if (yaw < -16) {
-          _eyesWereOpen = false;
-          _sawBlinkClose = false;
+          _smileFrames = 0;
           setState(() {
             _hintText = null;
-            _step = _LivenessStep.blink;
+            _step = SelfieLivenessStep.smile;
           });
         } else if (_hintText != null) {
           setState(() => _hintText = null);
         }
         break;
 
-      case _LivenessStep.blink:
+      case SelfieLivenessStep.smile:
+        final smileProb = face.smilingProbability;
+        final isStraight = yaw.abs() <= 18 && roll.abs() <= 18;
+        final isSmiling = smileProb == null ? isStraight : smileProb > 0.50;
+        if (isStraight && isSmiling) {
+          _smileFrames++;
+          if (_smileFrames >= 2) {
+            _eyesWereOpen = false;
+            _sawBlinkClose = false;
+            setState(() {
+              _hintText = null;
+              _step = SelfieLivenessStep.blink;
+            });
+          }
+        } else {
+          _smileFrames = 0;
+          if (_hintText != null) setState(() => _hintText = null);
+        }
+        break;
+
+      case SelfieLivenessStep.blink:
         final leftOpen = face.leftEyeOpenProbability;
         final rightOpen = face.rightEyeOpenProbability;
         if (leftOpen == null || rightOpen == null) return;
@@ -295,7 +340,7 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
         }
         break;
 
-      case _LivenessStep.verified:
+      case SelfieLivenessStep.captured:
         break;
     }
   }
@@ -305,7 +350,7 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
     _isCapturing = true;
     setState(() {
       _hintText = null;
-      _step = _LivenessStep.verified;
+      _step = SelfieLivenessStep.captured;
     });
 
     try {
@@ -313,17 +358,60 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
       if (controller == null || !controller.value.isInitialized) return;
 
       if (controller.value.isStreamingImages) {
-        await controller.stopImageStream();
+        await controller.stopImageStream().catchError((_) {});
       }
-      await Future.delayed(const Duration(milliseconds: 450));
-      if (!mounted) return;
+
+      // Wait for any in-flight TFLite frame evaluation to finish.
+      var waitCount = 0;
+      while (_isProcessingFrame && waitCount < 15) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        waitCount++;
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted || !controller.value.isInitialized) return;
 
       final xfile = await controller.takePicture();
       if (!mounted) return;
-      Navigator.of(context).pop(File(xfile.path));
+
+      // Detach CameraPreview from the widget tree BEFORE disposing controller
+      // to avoid native CameraX Surface/BufferQueue abandonment & ANR.
+      _cameraController = null;
+      setState(() {
+        _capturedFile = File(xfile.path);
+        _phase = SelfiePhase.verified;
+        _isCapturing = false;
+      });
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(controller.dispose().catchError((_) {}));
+      });
     } catch (_) {
       _isCapturing = false;
       if (mounted) _initCamera();
+    }
+  }
+
+  Future<void> _retakeSelfie() async {
+    setState(() {
+      _capturedFile = null;
+      _phase = SelfiePhase.scanning;
+    });
+    await _initCamera();
+  }
+
+  Future<void> _onContinue() async {
+    final file = _capturedFile;
+    if (file == null || _isContinuing) return;
+    setState(() => _isContinuing = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      // Stored strictly for verification — never added to public profile photos.
+      ref.read(onboardingDataProvider.notifier).updateVerificationSelfie(file);
+      context.push(AppRoutes.voiceVerification);
+    } finally {
+      if (mounted) setState(() => _isContinuing = false);
     }
   }
 
@@ -337,70 +425,92 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
 
   String get _instruction {
     switch (_step) {
-      case _LivenessStep.alignStraight:
+      case SelfieLivenessStep.alignStraight:
         return AppStrings.selfieStepAlign;
-      case _LivenessStep.turnLeft:
+      case SelfieLivenessStep.turnLeft:
         return AppStrings.selfieStepTurnLeft;
-      case _LivenessStep.turnRight:
+      case SelfieLivenessStep.turnRight:
         return AppStrings.selfieStepTurnRight;
-      case _LivenessStep.blink:
+      case SelfieLivenessStep.smile:
+        return AppStrings.selfieStepSmile;
+      case SelfieLivenessStep.blink:
         return AppStrings.selfieStepBlink;
-      case _LivenessStep.verified:
+      case SelfieLivenessStep.captured:
         return AppStrings.selfieStepHoldStill;
     }
   }
 
   IconData get _stepIcon {
     switch (_step) {
-      case _LivenessStep.alignStraight:
-        return Icons.face_retouching_natural_rounded;
-      case _LivenessStep.turnLeft:
-        return Icons.turn_left_rounded;
-      case _LivenessStep.turnRight:
-        return Icons.turn_right_rounded;
-      case _LivenessStep.blink:
-        return Icons.visibility_rounded;
-      case _LivenessStep.verified:
+      case SelfieLivenessStep.alignStraight:
+        return Icons.face_rounded;
+      case SelfieLivenessStep.turnLeft:
+        return Icons.arrow_back_rounded;
+      case SelfieLivenessStep.turnRight:
+        return Icons.arrow_forward_rounded;
+      case SelfieLivenessStep.smile:
+        return Icons.sentiment_satisfied_alt_rounded;
+      case SelfieLivenessStep.blink:
+        return Icons.visibility_outlined;
+      case SelfieLivenessStep.captured:
         return Icons.verified_rounded;
     }
   }
 
   Color get _ovalColor {
-    if (_step == _LivenessStep.verified) return AppColors.success;
-    if (_hintText != null) return AppColors.warning;
-    if (_step == _LivenessStep.alignStraight) return AppColors.gold;
-    return AppColors.primary;
+    if (_hintText != null) return AppColors.error;
+    if (_step == SelfieLivenessStep.captured) return AppColors.success;
+    return AppColors.gold;
   }
 
   @override
   Widget build(BuildContext context) {
-    final w = context.screenWidth;
-    final h = context.screenHeight;
+    if (_phase == SelfiePhase.instructions) {
+      return SelfieInstructionsView(
+        onBack: () => context.pop(),
+        onStart: _startVerification,
+        isLoading: _isStartingCamera,
+      );
+    }
+
+    if (_phase == SelfiePhase.verified && _capturedFile != null) {
+      return SelfieVerifiedPreviewView(
+        selfieFile: _capturedFile!,
+        onBack: () => context.pop(),
+        onRetake: _retakeSelfie,
+        onContinue: _onContinue,
+        isContinuing: _isContinuing,
+      );
+    }
+
+    final controller = _cameraController;
+    final ovalW = (context.screenWidth * 0.68).clamp(220.0, 290.0);
+    final ovalH = ovalW * 1.32;
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.bg(true),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (_cameraController != null &&
-              _cameraController!.value.isInitialized &&
-              _errorMessage == null)
+          if (!_isInitializing &&
+              _errorMessage == null &&
+              controller != null &&
+              controller.value.isInitialized)
             FittedBox(
               fit: BoxFit.cover,
               child: SizedBox(
-                width: _cameraController!.value.previewSize?.height ?? w,
-                height: _cameraController!.value.previewSize?.width ?? h,
-                child: CameraPreview(_cameraController!),
+                width: controller.value.previewSize?.height ?? 720,
+                height: controller.value.previewSize?.width ?? 1280,
+                child: CameraPreview(controller),
               ),
-            )
-          else
-            Container(
-              decoration: const BoxDecoration(gradient: AppColors.duskGradient),
             ),
           if (_errorMessage == null && !_isInitializing)
             CustomPaint(
-              painter: _FaceOvalOverlayPainter(borderColor: _ovalColor),
-              size: Size.infinite,
+              painter: _OvalOverlayPainter(
+                ovalWidth: ovalW,
+                ovalHeight: ovalH,
+                borderColor: _ovalColor,
+              ),
             ),
           SafeArea(
             child: Padding(
@@ -408,32 +518,52 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
               child: Column(
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const AppBackButton(),
+                      AppBackButton(
+                        onPressed: () {
+                          final oldController = _cameraController;
+                          _cameraController = null;
+                          setState(() => _phase = SelfiePhase.instructions);
+                          if (oldController != null) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              unawaited(
+                                oldController.dispose().catchError((_) {}),
+                              );
+                            });
+                          }
+                        },
+                      ),
+                      const Spacer(),
                       const AppText(
                         title: AppStrings.selfieVerifyTitle,
                         fontFamily: AppFonts.frauncesSemiBold,
                         fontSize: AppFontSize.xl,
                         color: AppColors.onPrimary,
                       ),
-                      SizedBox(width: w * 0.11),
+                      const Spacer(),
+                      const SizedBox(width: 40),
                     ],
                   ),
-                  AppSpacing.h16,
+                  AppSpacing.h12,
                   if (_errorMessage == null && !_isInitializing)
-                    _StepProgressRow(currentStep: _step),
+                    SelfieStepProgressPills(currentStep: _step),
                   const Spacer(),
                   if (_isInitializing)
-                    const CircularProgressIndicator(color: AppColors.primary)
+                    const Column(
+                      children: [
+                        CircularProgressIndicator(color: AppColors.primary),
+                        AppSpacing.h16,
+                      ],
+                    )
                   else if (_errorMessage != null)
                     Container(
+                      width: double.infinity,
                       padding: AppPadding.lg,
                       decoration: BoxDecoration(
-                        color: AppColors.darkCard.withValues(alpha: 0.94),
+                        color: AppColors.darkCard,
                         borderRadius: AppRadius.card,
                         border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.35),
+                          color: AppColors.gold.withValues(alpha: 0.4),
                         ),
                       ),
                       child: Column(
@@ -481,42 +611,33 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
                       child: Row(
                         children: [
                           Container(
-                            width: 44,
-                            height: 44,
+                            width: 40,
+                            height: 40,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: _ovalColor.withValues(alpha: 0.16),
+                              color: _ovalColor.withValues(alpha: 0.18),
                             ),
-                            child: Icon(_stepIcon, color: _ovalColor, size: 22),
+                            child: Icon(
+                              _hintText != null
+                                  ? Icons.warning_amber_rounded
+                                  : _stepIcon,
+                              color: _ovalColor,
+                              size: AppSizes.iconMd,
+                            ),
                           ),
                           AppSpacing.w12,
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AppText(
-                                  title: _instruction,
-                                  fontFamily: AppFonts.urbanistBold,
-                                  fontSize: AppFontSize.md,
-                                  color: AppColors.onPrimary,
-                                ),
-                                if (_hintText != null) ...[
-                                  AppSpacing.h4,
-                                  AppText(
-                                    title: _hintText!,
-                                    fontFamily: AppFonts.urbanistMed,
-                                    fontSize: AppFontSize.xs,
-                                    color: AppColors.warning,
-                                  ),
-                                ],
-                              ],
+                            child: AppText(
+                              title: _hintText ?? _instruction,
+                              fontFamily: AppFonts.urbanistSemiBold,
+                              fontSize: AppFontSize.md,
+                              color: AppColors.onPrimary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  AppSpacing.h16,
+                  AppSpacing.h24,
                 ],
               ),
             ),
@@ -527,70 +648,53 @@ class _SelfieVerificationScreenState extends State<SelfieVerificationScreen>
   }
 }
 
-class _StepProgressRow extends StatelessWidget {
-  final _LivenessStep currentStep;
-  const _StepProgressRow({required this.currentStep});
-
-  @override
-  Widget build(BuildContext context) {
-    final activeIndex = currentStep.index;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(4, (index) {
-        final done = index < activeIndex || currentStep == _LivenessStep.verified;
-        final active = index == activeIndex;
-        return AnimatedContainer(
-          duration: AppDurations.fast,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          height: 5,
-          width: active ? 28 : 16,
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.circular,
-            color: done
-                ? AppColors.success
-                : (active
-                    ? AppColors.primary
-                    : AppColors.onPrimary.withValues(alpha: 0.28)),
-          ),
-        );
-      }),
-    );
-  }
-}
-
-class _FaceOvalOverlayPainter extends CustomPainter {
+class _OvalOverlayPainter extends CustomPainter {
+  final double ovalWidth;
+  final double ovalHeight;
   final Color borderColor;
-  const _FaceOvalOverlayPainter({required this.borderColor});
+
+  _OvalOverlayPainter({
+    required this.ovalWidth,
+    required this.ovalHeight,
+    required this.borderColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ovalWidth = size.width * 0.68;
-    final ovalHeight = ovalWidth * 1.28;
+    final center = Offset(size.width / 2, size.height * 0.44);
     final ovalRect = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height * 0.45),
+      center: center,
       width: ovalWidth,
       height: ovalHeight,
     );
 
-    final fullPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    final ovalPath = Path()..addOval(ovalRect);
-    final overlayPath = Path.combine(PathOperation.difference, fullPath, ovalPath);
+    final backgroundPath = Path()
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final cutoutPath = Path()..addOval(ovalRect);
+    final overlayPath = Path.combine(
+      PathOperation.difference,
+      backgroundPath,
+      cutoutPath,
+    );
 
     canvas.drawPath(
       overlayPath,
-      Paint()..color = AppColors.darkBackground.withValues(alpha: 0.62),
+      Paint()..color = Colors.black.withValues(alpha: 0.62),
     );
 
     canvas.drawOval(
       ovalRect,
       Paint()
+        ..color = borderColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2
-        ..color = borderColor,
+        ..strokeWidth = 3.2,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _FaceOvalOverlayPainter oldDelegate) =>
-      oldDelegate.borderColor != borderColor;
+  bool shouldRepaint(covariant _OvalOverlayPainter oldDelegate) {
+    return oldDelegate.borderColor != borderColor ||
+        oldDelegate.ovalWidth != ovalWidth ||
+        oldDelegate.ovalHeight != ovalHeight;
+  }
 }

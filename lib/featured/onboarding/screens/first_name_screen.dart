@@ -37,6 +37,7 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
   );
 
   bool _isValid = false;
+  bool _isLoading = false;
   int _bioLength = 0;
 
   @override
@@ -77,17 +78,24 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
     super.dispose();
   }
 
-  void _onContinue() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _onContinue() async {
+    if (_isLoading || !(_formKey.currentState?.validate() ?? false)) return;
 
     FocusScope.of(context).unfocus();
-    ref
-        .read(onboardingDataProvider.notifier)
-        .updateBasicInfo(
-          firstName: _nameController.text.trim(),
-          about: _bioController.text.trim(),
-        );
-    context.push(AppRoutes.dob);
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      ref
+          .read(onboardingDataProvider.notifier)
+          .updateBasicInfo(
+            firstName: _nameController.text.trim(),
+            about: _bioController.text.trim(),
+          );
+      context.push(AppRoutes.dob);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -111,6 +119,7 @@ class _FirstNameScreenState extends ConsumerState<FirstNameScreen> {
       onBack: () => context.pop(),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _isValid ? _onContinue : null,
       ),
       child: Form(

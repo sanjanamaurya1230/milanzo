@@ -24,6 +24,7 @@ class _InterestedInScreenState extends ConsumerState<InterestedInScreen> {
 
   late final Set<String> _selected =
   Set<String>.from(ref.read(onboardingDataProvider).interestedIn);
+  bool _isLoading = false;
 
   void _toggle(String option) {
     setState(() {
@@ -38,9 +39,17 @@ class _InterestedInScreenState extends ConsumerState<InterestedInScreen> {
     });
   }
 
-  void _onContinue() {
-    ref.read(onboardingDataProvider.notifier).updateInterestedIn(_selected.toList());
-    context.push(AppRoutes.niceToMeetYou);
+  Future<void> _onContinue() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      ref.read(onboardingDataProvider.notifier).updateInterestedIn(_selected.toList());
+      context.push(AppRoutes.agePreference);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -53,6 +62,7 @@ class _InterestedInScreenState extends ConsumerState<InterestedInScreen> {
       onBack: () => context.pop(),
       bottomButton: AppButton(
         label: 'Continue',
+        isLoading: _isLoading,
         onPressed: _selected.isNotEmpty ? _onContinue : null,
       ),
       child: Column(

@@ -4,10 +4,10 @@ import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
-import 'package:date_your_love/core/routes/app_routes.dart';
+// import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/featured/call/model/video_call_log_model.dart';
-import 'package:date_your_love/featured/call/provider/call_provider.dart';
+// import 'package:date_your_love/featured/call/provider/call_provider.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
 import 'package:date_your_love/featured/chat/model/chat_theme.dart';
 import 'package:date_your_love/featured/chat/provider/chat_msg_provider.dart';
@@ -24,7 +24,7 @@ import 'package:date_your_love/shared/textfield/app_textfield.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+// import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ChatRoomRouteArgs {
@@ -404,17 +404,17 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         (actionState.activeAction == ProfileActionType.block ||
             actionState.activeAction == ProfileActionType.unblock);
 
-    ref.listen<CallUiState>(callProvider, (previous, next) {
-      final wasActive = previous?.isActive ?? false;
-      final justEnded = wasActive && !next.isActive;
-      if (justEnded && previous?.otherUserId == otherUser.id) {
-        final notifier = ref.read(chatMessagesProvider(_key).notifier);
-        notifier.refreshVideoCalls();
-        Future.delayed(const Duration(milliseconds: 1200), () {
-          if (mounted) notifier.refreshVideoCalls();
-        });
-      }
-    });
+    // ref.listen<CallUiState>(callProvider, (previous, next) {
+    //   final wasActive = previous?.isActive ?? false;
+    //   final justEnded = wasActive && !next.isActive;
+    //   if (justEnded && previous?.otherUserId == otherUser.id) {
+    //     final notifier = ref.read(chatMessagesProvider(_key).notifier);
+    //     notifier.refreshVideoCalls();
+    //     Future.delayed(const Duration(milliseconds: 1200), () {
+    //       if (mounted) notifier.refreshVideoCalls();
+    //     });
+    //   }
+    // });
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
       appBar: AppBar(

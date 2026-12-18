@@ -59,13 +59,23 @@ class OnboardingDataNotifier extends Notifier<OnboardingData> {
     state = state.copyWith(photos: photos);
   }
 
+  void updateVerificationSelfie(File selfie) {
+    state = state.copyWith(verificationSelfie: selfie);
+  }
+
+  void updateAgePreference({required int minAge, required int maxAge}) {
+    state = state.copyWith(minAge: minAge, maxAge: maxAge);
+  }
+
   void updateVoice({
-    required File voiceFile,
+    File? voiceFile,
     required String voicePrompt,
+    required String speechLanguage,
   }) {
     state = state.copyWith(
       voiceFile: voiceFile,
       voicePrompt: voicePrompt,
+      speechLanguage: speechLanguage,
     );
   }
 

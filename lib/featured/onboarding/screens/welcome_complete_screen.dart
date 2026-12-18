@@ -49,6 +49,19 @@ class _WelcomeCompleteScreenState extends State<WelcomeCompleteScreen>
     parent: _controller,
     curve: const Interval(0.58, 1.0, curve: Curves.easeOut),
   );
+  bool _isLoading = false;
+
+  Future<void> _onStartExploring() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted) return;
+      context.go(AppRoutes.bottomNav);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -164,7 +177,8 @@ class _WelcomeCompleteScreenState extends State<WelcomeCompleteScreen>
                     child: AppButton(
                       label: AppStrings.startExploringLabel,
                       icon: Icons.explore_rounded,
-                      onPressed: () => context.go(AppRoutes.bottomNav),
+                      isLoading: _isLoading,
+                      onPressed: _onStartExploring,
                     ),
                   ),
                   SizedBox(height: h * 0.03),

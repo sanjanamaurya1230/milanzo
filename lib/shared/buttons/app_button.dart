@@ -27,6 +27,7 @@ class AppButton extends StatelessWidget {
     this.width,
   });
 
+  bool get _isInactive => onPressed == null;
   bool get _disabled => onPressed == null || isLoading;
 
   @override
@@ -40,10 +41,12 @@ class AppButton extends StatelessWidget {
             height: height,
             width: fullWidth ? double.infinity : width,
             decoration: BoxDecoration(
-              gradient: _disabled ? null : AppColors.primaryGradient,
-              color: _disabled ? AppColors.primary.withValues(alpha: 0.4) : null,
+              gradient: _isInactive ? null : AppColors.primaryGradient,
+              color: _isInactive
+                  ? AppColors.primary.withValues(alpha: 0.4)
+                  : null,
               borderRadius: AppRadius.lg,
-              boxShadow: _disabled
+              boxShadow: _isInactive
                   ? null
                   : [
                       BoxShadow(

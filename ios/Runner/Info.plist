@@ -49,5 +49,7 @@
 	<string>Milanzo needs camera access for live selfie verification and profile photos.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Milanzo needs microphone access for voice verification and audio calls.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Milanzo uses speech recognition to verify that you read the displayed voice prompt.</string>
 </dict>
 </plist>
