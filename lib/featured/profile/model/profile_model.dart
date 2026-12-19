@@ -68,6 +68,11 @@ class ProfileModel {
   final bool isBlocked;
   final bool isReported;
   final bool isActivePlan;
+  final int freeMessagesRemaining;
+  final bool isVerified;
+  final String? verificationStatus;
+  final String? verificationRejectReason;
+  final String? aadhaarNumberMasked;
 
   const ProfileModel({
     required this.id,
@@ -112,7 +117,77 @@ class ProfileModel {
     this.isBlocked = false,
     this.isReported = false,
     this.isActivePlan = true,
+    this.freeMessagesRemaining = 0,
+    this.isVerified = false,
+    this.verificationStatus,
+    this.verificationRejectReason,
+    this.aadhaarNumberMasked,
   });
+
+  bool get canSendMessage => isActivePlan || freeMessagesRemaining > 0;
+
+  ProfileModel copyWith({
+    bool? isActivePlan,
+    int? freeMessagesRemaining,
+    bool? isVerified,
+    String? verificationStatus,
+    String? verificationRejectReason,
+    bool clearRejectReason = false,
+    String? aadhaarNumberMasked,
+  }) {
+    return ProfileModel(
+      id: id,
+      mobile: mobile,
+      email: email,
+      firstName: firstName,
+      about: about,
+      dob: dob,
+      age: age,
+      gender: gender,
+      interestedIn: interestedIn,
+      heightCm: heightCm,
+      lookingFor: lookingFor,
+      moreAbout: moreAbout,
+      religion: religion,
+      languages: languages,
+      lifestyleSmoking: lifestyleSmoking,
+      lifestyleDrinking: lifestyleDrinking,
+      lifestyleWorkout: lifestyleWorkout,
+      diet: diet,
+      lat: lat,
+      lng: lng,
+      distancePreferred: distancePreferred,
+      photos: photos,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      pronouns: pronouns,
+      relationshipType: relationshipType,
+      openTo: openTo,
+      zodiac: zodiac,
+      education: education,
+      familyPlan: familyPlan,
+      communicationStyle: communicationStyle,
+      loveStyle: loveStyle,
+      pets: pets,
+      job: job,
+      interests: interests,
+      prompt: prompt,
+      distanceKm: distanceKm,
+      distance: distance,
+      isActive: isActive,
+      isBlocked: isBlocked,
+      isReported: isReported,
+      isActivePlan: isActivePlan ?? this.isActivePlan,
+      freeMessagesRemaining:
+          freeMessagesRemaining ?? this.freeMessagesRemaining,
+      isVerified: isVerified ?? this.isVerified,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+      verificationRejectReason: clearRejectReason
+          ? null
+          : (verificationRejectReason ?? this.verificationRejectReason),
+      aadhaarNumberMasked: aadhaarNumberMasked ?? this.aadhaarNumberMasked,
+    );
+  }
 
   static final String _mediaHost = AppEnv.baseUrl;
 
@@ -215,6 +290,20 @@ class ProfileModel {
         json['is_activeplan'] ?? userJson['is_activeplan'],
         defaultValue: true,
       ),
+      freeMessagesRemaining:
+          _toInt(userJson['free_messages_remaining']) ??
+          _toInt(json['free_messages_remaining']) ??
+          0,
+      isVerified: _toBool(json['is_verified'] ?? userJson['is_verified']),
+      verificationStatus: (json['verification_status'] ??
+              userJson['verification_status'])
+          ?.toString(),
+      verificationRejectReason: (json['verification_reject_reason'] ??
+              userJson['verification_reject_reason'])
+          ?.toString(),
+      aadhaarNumberMasked: (json['aadhaar_number_masked'] ??
+              userJson['aadhaar_number_masked'])
+          ?.toString(),
     );
   }
 }

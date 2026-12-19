@@ -33,6 +33,7 @@ class AppRoutes {
   static const String settings = '/settings';
   static const String helpSupport = '/help_support_screen';
   static const String reportProblem = '/report_screen';
+  static const String blueTickVerify = '/blue-tick-verify';
 
   static const String chatRoom = '/chat-room';
 

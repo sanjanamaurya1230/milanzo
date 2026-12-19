@@ -54,19 +54,16 @@ class _VoiceVerificationScreenState
   }
 
   String _statusLabel(VoiceVerificationState state) {
-    if (state.isListeningSpeech) {
-      return 'Step 1/2: Listening for phrase match… (${_formatDuration(Duration(milliseconds: state.elapsedMs))})';
-    }
     if (state.isRecordingAudio) {
-      return 'Step 2/2: Recording voice clip… (${_formatDuration(Duration(milliseconds: state.elapsedMs))})';
+      return 'Recording voice… Tap stop when done (${_formatDuration(Duration(milliseconds: state.elapsedMs))})';
     }
-    if (state.status == VoiceVerificationStatus.phraseMatched) {
-      return 'Tap microphone to record your voice clip';
+    if (state.isBusy) {
+      return 'Checking voice quality…';
     }
     if (state.isVerified) {
       return AppStrings.voiceVerifiedBody;
     }
-    return 'Step 1/2: Tap microphone & read the phrase';
+    return 'Tap microphone & read the phrase clearly';
   }
 
   Future<void> _onContinue() async {
@@ -167,8 +164,9 @@ class _VoiceVerificationScreenState
                     AppSpacing.h16,
                     Center(
                       child: GestureDetector(
-                        onTap:
-                            state.isVerified ? null : controller.toggleRecording,
+                        onTap: (state.isVerified || state.isBusy)
+                            ? null
+                            : controller.toggleRecording,
                         child: AnimatedContainer(
                           duration: AppDurations.fast,
                           width: micSize,

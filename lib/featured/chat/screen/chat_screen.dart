@@ -251,7 +251,10 @@ class _ChatListView extends ConsumerWidget {
     final matchesAsync = ref.watch(matchesProvider);
     final query = ref.watch(chatSearchQueryProvider).trim().toLowerCase();
     final roomCount = roomsAsync.value?.length ?? 0;
-    final hasActivePlan = ref.watch(profileProvider).value?.isActivePlan == true;
+    final myProfile = ref.watch(profileProvider).value;
+    final hasActivePlan = myProfile?.isActivePlan == true;
+    final freeRemaining = myProfile?.freeMessagesRemaining ?? 0;
+    final canMessage = hasActivePlan || freeRemaining > 0;
 
     final matchPhotoById = <int, String?>{
       for (final m in matchesAsync.value ?? const []) m.id: m.avatarUrl,
@@ -302,6 +305,20 @@ class _ChatListView extends ConsumerWidget {
               ),
             ),
           ),
+          if (!hasActivePlan) ...[
+            AppSpacing.h12,
+            Padding(
+              padding: AppPadding.horizontal,
+              child: _FreeMessagesBanner(
+                isDark: isDark,
+                freeRemaining: freeRemaining,
+                onUpgrade: () => showSubscriptionPromptSheet(
+                  context,
+                  isSuperlike: false,
+                ),
+              ),
+            ),
+          ],
           AppSpacing.h16,
           Container(
             height: 1,
@@ -339,7 +356,7 @@ class _ChatListView extends ConsumerWidget {
                 ),
               ),
               error: (error, _) => Center(
-                child: !hasActivePlan
+                child: !canMessage
                     ? AppText(
                         title: AppStrings.chatMatchesLockedHint,
                         fontFamily: AppFonts.urbanistMed,
@@ -390,7 +407,7 @@ class _ChatListView extends ConsumerWidget {
                 padding: EdgeInsets.symmetric(vertical: 60),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (error, _) => !hasActivePlan
+              error: (error, _) => !canMessage
                   ? _ChatLockedView(isDark: isDark)
                   : Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
@@ -458,6 +475,70 @@ class _ChatListView extends ConsumerWidget {
         roomId: room.roomId,
         otherUser: room.otherUser,
         canReply: room.canReply,
+      ),
+    );
+  }
+}
+
+class _FreeMessagesBanner extends StatelessWidget {
+  final bool isDark;
+  final int freeRemaining;
+  final VoidCallback onUpgrade;
+
+  const _FreeMessagesBanner({
+    required this.isDark,
+    required this.freeRemaining,
+    required this.onUpgrade,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasLeft = freeRemaining > 0;
+    final accent = hasLeft ? AppColors.primary : AppColors.warning;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            hasLeft ? Icons.bolt_rounded : Icons.lock_outline_rounded,
+            size: 18,
+            color: accent,
+          ),
+          AppSpacing.w8,
+          Expanded(
+            child: AppText(
+              title: hasLeft
+                  ? '$freeRemaining free message${freeRemaining == 1 ? '' : 's'} left — message anyone directly!'
+                  : '0 free messages left — Buy a plan to continue chatting',
+              fontFamily: AppFonts.urbanistSemiBold,
+              fontSize: AppFontSize.xs,
+              color: AppColors.textPrimary(isDark),
+            ),
+          ),
+          AppSpacing.w8,
+          GestureDetector(
+            onTap: onUpgrade,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: AppRadius.circular,
+              ),
+              child: AppText(
+                title: hasLeft ? 'Upgrade' : 'Buy Plan',
+                fontFamily: AppFonts.urbanistBold,
+                fontSize: 11,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

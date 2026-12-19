@@ -77,6 +77,8 @@ class NotificationService {
 
   final StreamController<Map<String, dynamic>> onNotificationTap =
   StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> onForegroundMessage =
+  StreamController<Map<String, dynamic>>.broadcast();
 
   bool _initialized = false;
 
@@ -87,7 +89,10 @@ class NotificationService {
     await _initLocalNotifications();
     await _requestPermission();
 
-    FirebaseMessaging.onMessage.listen(_showLocalNotification);
+    FirebaseMessaging.onMessage.listen((message) {
+      onForegroundMessage.add(message.data);
+      _showLocalNotification(message);
+    });
 
     FirebaseMessaging.onMessageOpenedApp.listen(
           (message) => onNotificationTap.add(message.data),
@@ -191,6 +196,7 @@ class NotificationService {
 
   Future<void> dispose() async {
     await onNotificationTap.close();
+    await onForegroundMessage.close();
   }
 }
 
@@ -203,6 +209,11 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 final notificationTapStreamProvider =
 StreamProvider<Map<String, dynamic>>((ref) {
   return ref.watch(notificationServiceProvider).onNotificationTap.stream;
+});
+
+final notificationForegroundStreamProvider =
+StreamProvider<Map<String, dynamic>>((ref) {
+  return ref.watch(notificationServiceProvider).onForegroundMessage.stream;
 });
 
 class FcmTokenNotifier extends AsyncNotifier<String?> {

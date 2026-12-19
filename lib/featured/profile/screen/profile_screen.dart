@@ -3,6 +3,7 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/featured/profile/model/plans_model.dart';
 import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
 import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
@@ -15,6 +16,7 @@ import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -112,16 +114,26 @@ class _ProfileBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(editProfileProvider);
+    final profile = ref.watch(profileProvider).value;
+    final isVerified = profile?.isVerified == true;
+    final status = profile?.verificationStatus?.toLowerCase();
+    final isPending = status == 'pending';
+    final isRejected = status == 'rejected';
+    final rejectReason = profile?.verificationRejectReason;
     final avatar = state.photos.firstWhere((p) => p != null, orElse: () => null);
     final percent = state.completionPercent;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        context.screenWidth * 0.04,
-        12,
-        context.screenWidth * 0.04,
-        40,
-      ),
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => ref.read(profileProvider.notifier).refresh(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          context.screenWidth * 0.04,
+          12,
+          context.screenWidth * 0.04,
+          40,
+        ),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -153,43 +165,122 @@ class _ProfileBody extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name.isNotEmpty ? name : 'Your Profile',
-                    style: TextStyle(
-                      fontFamily: AppFonts.frauncesSemiBold,
-                      fontSize: AppFontSize.xxl,
-                      color: AppColors.textPrimary(isDark),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name.isNotEmpty ? name : 'Your Profile',
+                          style: TextStyle(
+                            fontFamily: AppFonts.frauncesSemiBold,
+                            fontSize: AppFontSize.xxl,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isVerified) ...[
+                        AppSpacing.w6,
+                        const Icon(
+                          Icons.verified_rounded,
+                          color: Color(0xFF1D9BF0),
+                          size: 20,
+                        ),
+                      ],
+                    ],
                   ),
                   AppSpacing.h8,
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const EditProfileScreen(),
-                      ),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.primaryGradient,
-                        borderRadius: AppRadius.circular,
-                        border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.55),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const EditProfileScreen(),
+                          ),
                         ),
-                        boxShadow: [
-                          AppColors.primaryGlow(opacity: 0.25, blur: 12),
-                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: AppRadius.circular,
+                            border: Border.all(
+                              color: AppColors.gold.withValues(alpha: 0.55),
+                            ),
+                            boxShadow: [
+                              AppColors.primaryGlow(opacity: 0.25, blur: 12),
+                            ],
+                          ),
+                          child: const AppText(
+                            title: 'Edit profile',
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.sm,
+                            color: AppColors.onPrimary,
+                          ),
+                        ),
                       ),
-                      child: const AppText(
-                        title: 'Edit profile',
-                        fontFamily: AppFonts.urbanistBold,
-                        fontSize: AppFontSize.sm,
-                        color: AppColors.onPrimary,
-                      ),
-                    ),
+                      if (!isVerified)
+                        GestureDetector(
+                          onTap: isPending
+                              ? null
+                              : () => context.push(AppRoutes.blueTickVerify),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface(isDark),
+                              borderRadius: AppRadius.circular,
+                              border: Border.all(
+                                color: (isPending
+                                        ? AppColors.warning
+                                        : isRejected
+                                            ? AppColors.error
+                                            : const Color(0xFF1D9BF0))
+                                    .withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isPending
+                                      ? Icons.hourglass_top_rounded
+                                      : isRejected
+                                          ? Icons.error_outline_rounded
+                                          : Icons.verified_outlined,
+                                  color: isPending
+                                      ? AppColors.warning
+                                      : isRejected
+                                          ? AppColors.error
+                                          : const Color(0xFF1D9BF0),
+                                  size: 15,
+                                ),
+                                AppSpacing.w4,
+                                AppText(
+                                  title: isPending
+                                      ? 'Pending'
+                                      : isRejected
+                                          ? 'Re-verify'
+                                          : 'Get Blue Tick',
+                                  fontFamily: AppFonts.urbanistBold,
+                                  fontSize: AppFontSize.xs,
+                                  color: isPending
+                                      ? AppColors.warning
+                                      : isRejected
+                                          ? AppColors.error
+                                          : const Color(0xFF1D9BF0),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -214,6 +305,14 @@ class _ProfileBody extends ConsumerWidget {
             ),
           ],
         ),
+        if (isRejected && !isVerified) ...[
+          AppSpacing.h16,
+          _BlueTickRejectedCard(
+            isDark: isDark,
+            reason: rejectReason,
+            onResubmit: () => context.push(AppRoutes.blueTickVerify),
+          ),
+        ],
         AppSpacing.h24,
         _CompletionBar(isDark: isDark, percent: percent),
         AppSpacing.h8,
@@ -293,6 +392,104 @@ class _ProfileBody extends ConsumerWidget {
         // AppSpacing.h24,
         const _PlansCarousel(),
       ],
+      ),
+    );
+  }
+}
+
+class _BlueTickRejectedCard extends StatelessWidget {
+  final bool isDark;
+  final String? reason;
+  final VoidCallback onResubmit;
+
+  const _BlueTickRejectedCard({
+    required this.isDark,
+    required this.reason,
+    required this.onResubmit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasReason = reason != null && reason!.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.error.withValues(alpha: isDark ? 0.20 : 0.11),
+            AppColors.surface(isDark),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.error.withValues(alpha: 0.42),
+        ),
+        boxShadow: [
+          AppColors.softShadow(opacity: isDark ? 0.25 : 0.08, blur: 12),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.gpp_bad_rounded,
+              color: AppColors.error,
+              size: 22,
+            ),
+          ),
+          AppSpacing.w12,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppText(
+                  title: 'Blue Tick Rejected',
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.sm,
+                  color: AppColors.error,
+                ),
+                AppSpacing.h2,
+                AppText(
+                  title: hasReason
+                      ? reason!.trim()
+                      : 'Please re-submit with clear Aadhaar photos.',
+                  fontFamily: AppFonts.urbanistMed,
+                  fontSize: AppFontSize.xs,
+                  color: AppColors.textSecondary(isDark),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          AppSpacing.w10,
+          GestureDetector(
+            onTap: onResubmit,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.error,
+                borderRadius: AppRadius.circular,
+              ),
+              child: const AppText(
+                title: 'Re-submit',
+                fontFamily: AppFonts.urbanistBold,
+                fontSize: AppFontSize.xs,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

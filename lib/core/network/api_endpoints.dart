@@ -35,4 +35,5 @@ class ApiEndpoints {
   static const String profileBlockApiEndPoint = 'profile/block';
   static const String profileUnblockApiEndPoint = 'profile/unblock';
   static const String locationUpdateApiEndPoint = 'profile/location_update';
+  static const String blueTickVerifyApiEndPoint = 'profile/bluetickverify';
 }

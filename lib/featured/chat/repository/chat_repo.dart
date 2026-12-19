@@ -10,6 +10,12 @@ class ChatSendForbiddenException implements Exception {
   const ChatSendForbiddenException();
 }
 
+class ChatSendException implements Exception {
+  final String message;
+  final int? statusCode;
+  const ChatSendException(this.message, {this.statusCode});
+}
+
 class ChatRepository {
   final ApiClient _client;
   const ChatRepository(this._client);
@@ -32,7 +38,7 @@ class ChatRepository {
   }
 
   Future<SendMessageResult> sendMessage({
-    required String roomId,
+    String? roomId,
     required int receiverId,
     String? message,
     String? imageUrl,
@@ -41,7 +47,7 @@ class ChatRepository {
       final response = await _client.post(
         ApiEndpoints.chatSendApiEndPoint,
         data: {
-          'roomId': roomId,
+          if (roomId != null && roomId.isNotEmpty) 'roomId': roomId,
           'receiverId': receiverId,
           if (message != null && message.isNotEmpty) 'message': message,
           if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
@@ -50,6 +56,10 @@ class ChatRepository {
       return SendMessageResult.fromJson(response.data as Map<String, dynamic>);
     } catch (e) {
       if (_isForbidden(e)) throw const ChatSendForbiddenException();
+      final msg = _extractErrorMessage(e);
+      if (msg != null) {
+        throw ChatSendException(msg, statusCode: _extractStatusCode(e));
+      }
       rethrow;
     }
   }
@@ -86,5 +96,30 @@ class ChatRepository {
     } catch (_) {}
     if (e is DioException && e.response?.statusCode == 403) return true;
     return false;
+  }
+
+  int? _extractStatusCode(Object e) {
+    try {
+      final dynamic err = e;
+      if (err.statusCode is int) return err.statusCode as int;
+    } catch (_) {}
+    if (e is DioException) return e.response?.statusCode;
+    return null;
+  }
+
+  String? _extractErrorMessage(Object e) {
+    try {
+      final dynamic err = e;
+      if (err.message is String && (err.message as String).trim().isNotEmpty) {
+        return err.message as String;
+      }
+    } catch (_) {}
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map && data['message'] != null) {
+        return data['message'].toString();
+      }
+    }
+    return null;
   }
 }

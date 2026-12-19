@@ -4,7 +4,6 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
-import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/online_users/model/online_user_model.dart';
@@ -247,14 +246,11 @@ class OnlineUsersScreen extends ConsumerWidget {
   ) {
     final rooms = ref.read(chatRoomsProvider).value ?? const <ChatRoom>[];
     final existing = rooms.where((r) => r.otherUser.id == user.id).firstOrNull;
-    final myId = int.tryParse(LocalStorage.getUserId() ?? '') ?? 0;
-    final fallbackRoomId =
-        '${myId < user.id ? myId : user.id}_${myId < user.id ? user.id : myId}';
 
     context.push(
       AppRoutes.chatRoom,
       extra: ChatRoomRouteArgs(
-        roomId: existing?.roomId ?? fallbackRoomId,
+        roomId: existing?.roomId ?? '',
         otherUser: existing?.otherUser ??
             ChatRoomUser(
               id: user.id,

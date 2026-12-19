@@ -7,6 +7,32 @@ import 'package:date_your_love/featured/profile/model/profile_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+class BlueTickVerifyResponse {
+  final bool success;
+  final String message;
+  final bool isVerified;
+  final String? verificationStatus;
+  final String? aadhaarNumberMasked;
+
+  const BlueTickVerifyResponse({
+    required this.success,
+    required this.message,
+    required this.isVerified,
+    this.verificationStatus,
+    this.aadhaarNumberMasked,
+  });
+
+  factory BlueTickVerifyResponse.fromJson(Map<String, dynamic> json) {
+    return BlueTickVerifyResponse(
+      success: json['success'] == true,
+      message: json['message']?.toString() ?? 'Verification submitted.',
+      isVerified: json['is_verified'] == true,
+      verificationStatus: json['verification_status']?.toString(),
+      aadhaarNumberMasked: json['aadhaar_number_masked']?.toString(),
+    );
+  }
+}
+
 class ProfileRepository {
   final ApiClient _client;
 
@@ -117,6 +143,33 @@ class ProfileRepository {
     final body = response.data as Map<String, dynamic>;
     final userJson = (body['user'] as Map<String, dynamic>?) ?? body;
     return ProfileModel.fromJson(userJson);
+  }
+
+  Future<BlueTickVerifyResponse> submitBlueTickVerify({
+    required String aadhaarNumber,
+    required File aadhaarFront,
+    required File aadhaarBack,
+  }) async {
+    final formData = FormData.fromMap({
+      'aadhaar_number': aadhaarNumber,
+      'aadhaar_front': await MultipartFile.fromFile(
+        aadhaarFront.path,
+        filename: aadhaarFront.path.split(Platform.pathSeparator).last,
+      ),
+      'aadhaar_back': await MultipartFile.fromFile(
+        aadhaarBack.path,
+        filename: aadhaarBack.path.split(Platform.pathSeparator).last,
+      ),
+    });
+
+    final response = await _client.post(
+      ApiEndpoints.blueTickVerifyApiEndPoint,
+      data: formData,
+      isFormData: true,
+    );
+    return BlueTickVerifyResponse.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
   String _formatDate(DateTime date) {

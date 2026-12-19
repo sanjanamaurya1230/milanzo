@@ -6,6 +6,7 @@ import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
 import 'package:date_your_love/featured/chat/provider/current_chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/repository/chat_repo.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum ChatSendResult { success, needsSubscription, error }
@@ -78,6 +79,19 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
   }
 
   Future<void> _load() async {
+    if (roomId.isEmpty) {
+      state = AsyncValue.data(
+        ChatMessagesState(
+          roomId: roomId,
+          otherUserId: otherUserId,
+          canReply: true,
+          messages: const [],
+          hasMore: false,
+        ),
+      );
+      return;
+    }
+
     final cached = ref.read(chatMessagesCacheProvider)[roomId];
     if (cached != null) {
       state = AsyncValue.data(cached);
@@ -280,7 +294,7 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
     try {
       final repo = ref.read(chatRepositoryProvider);
       final result = await repo.sendMessage(
-        roomId: roomId,
+        roomId: roomId.isEmpty ? null : roomId,
         receiverId: otherUserId,
         message: trimmed,
         imageUrl: imageUrl,
@@ -303,9 +317,11 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
         _commit(afterSend.copyWith(messages: replaced));
       }
 
+      ref.read(profileProvider.notifier).decrementFreeMessages();
       ref.read(chatRoomsProvider.notifier).silentRefresh();
       return ChatSendResult.success;
     } on ChatSendForbiddenException {
+      ref.read(profileProvider.notifier).markFreeMessagesExhausted();
       _markFailed(tempId);
       return ChatSendResult.needsSubscription;
     } catch (_) {

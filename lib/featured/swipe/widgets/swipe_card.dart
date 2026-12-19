@@ -373,6 +373,17 @@ class SwipeCardState extends ConsumerState<SwipeCard>
                           fontSize: AppFontSize.xl,
                           color: Colors.white70,
                         ),
+                        if (p.isVerified) ...[
+                          AppSpacing.w6,
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 2),
+                            child: Icon(
+                              Icons.verified_rounded,
+                              color: Color(0xFF1D9BF0),
+                              size: 20,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     if (facts.isNotEmpty) ...[

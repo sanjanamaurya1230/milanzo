@@ -17,6 +17,7 @@ import 'package:date_your_love/featured/like/screen/like_screen.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
 import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/featured/online_users/screen/online_users_screen.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/profile/screen/profile_screen.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/featured/swipe/model/match_model.dart';
@@ -76,6 +77,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
       if (userId != null && userId.isNotEmpty) {
         ref.read(socketServiceProvider).connect(userId);
         ref.read(onlineUsersSocketServiceProvider).connect(userId);
+        ref.read(profileProvider.notifier).silentRefresh();
       }
     }
   }
@@ -219,6 +221,9 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
             if (i == 3) {
               ref.read(chatRoomsProvider.notifier).silentRefresh();
               ref.read(matchesProvider.notifier).silentRefresh();
+            }
+            if (i == 4) {
+              ref.read(profileProvider.notifier).silentRefresh();
             }
           },
         ),

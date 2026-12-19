@@ -21,6 +21,7 @@ import 'package:date_your_love/featured/onboarding/screens/religion_language_scr
 import 'package:date_your_love/featured/onboarding/screens/selfie_verification_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/voice_verification_screen.dart';
 import 'package:date_your_love/featured/onboarding/screens/welcome_complete_screen.dart';
+import 'package:date_your_love/featured/profile/screen/aadhaar_verification_screen.dart';
 import 'package:date_your_love/featured/profile/screen/help_support_screen.dart';
 import 'package:date_your_love/featured/profile/screen/report_screen.dart';
 import 'package:date_your_love/featured/splash/screen/splash_screen.dart';
@@ -181,6 +182,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slidePage(
           key: state.pageKey,
           child: const ReportProblemScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.blueTickVerify,
+        pageBuilder: (context, state) => _slidePage(
+          key: state.pageKey,
+          child: const AadhaarVerificationScreen(),
         ),
       ),
       GoRoute(

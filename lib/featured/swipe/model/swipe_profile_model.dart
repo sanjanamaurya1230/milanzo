@@ -43,6 +43,7 @@ class SwipeProfile {
   final int? distanceKm;
   final bool? isActive;
   final bool isOnline;
+  final bool isVerified;
 
   // 🔑 NEW — from `is_block` / `is_report` on the feed response. Reflects
   // whether *I* have already blocked/reported this profile.
@@ -90,6 +91,7 @@ class SwipeProfile {
     this.distanceKm,
     this.isActive,
     this.isOnline = false,
+    this.isVerified = false,
     this.isBlocked = false,
     this.isReported = false,
   });
@@ -156,6 +158,7 @@ class SwipeProfile {
       distanceKm: distanceKm,
       isActive: isActive,
       isOnline: isOnline,
+      isVerified: isVerified,
       isBlocked: isBlocked ?? this.isBlocked,
       isReported: isReported ?? this.isReported,
     );
@@ -209,6 +212,7 @@ class SwipeProfile {
       distanceKm: (json['distanceKm'] as num?)?.toInt(),
       isActive: _toBool(json['is_active']),
       isOnline: _toBool(json['is_online']) || _toBool(json['isOnline']),
+      isVerified: _toBool(json['is_verified']) || _toBool(json['isVerified']),
       isBlocked: _toBool(json['is_block']),
       isReported: _toBool(json['is_report']),
     );
@@ -278,6 +282,7 @@ class SwipeProfile {
       distanceKm: (json['distanceKm'] as num?)?.toInt(),
       isActive: _toBool(json['is_active']),
       isOnline: _toBool(json['is_online']) || _toBool(json['isOnline']),
+      isVerified: _toBool(json['is_verified']) || _toBool(json['isVerified']),
       isBlocked: _toBool(json['is_block']),
       isReported: _toBool(json['is_report']),
     );

@@ -6,6 +6,7 @@ import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart'; // ChatRoomUser lives here — adjust if different
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
 import 'package:date_your_love/services/notification_service.dart';
@@ -25,7 +26,16 @@ class MyApp extends ConsumerWidget {
     final isDark = ref.watch(isDarkModeProvider);
 
     ref.listen(notificationTapStreamProvider, (previous, next) {
-      next.whenData((data) => _handleNotificationTap(ref, router, data));
+      next.whenData((data) {
+        ref.read(profileProvider.notifier).silentRefresh();
+        _handleNotificationTap(ref, router, data);
+      });
+    });
+
+    ref.listen(notificationForegroundStreamProvider, (previous, next) {
+      next.whenData((_) {
+        ref.read(profileProvider.notifier).silentRefresh();
+      });
     });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

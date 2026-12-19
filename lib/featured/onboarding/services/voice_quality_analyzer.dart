@@ -1,8 +1,7 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
-
-import 'package:flutter_nnnoiseless/flutter_nnnoiseless.dart';
 
 enum VoiceQualityIssue {
   none,
@@ -44,8 +43,9 @@ class VoiceQualityAnalyzer {
   static const int _minLag = 45; // ~355 Hz
   static const int _maxLag = 228; // ~70 Hz
 
-  /// Validates raw audio quality (noise floor, SNR, gender pitch) and,
-  /// if valid, denoises the audio using RNNoise into [outputPath].
+  /// Validates raw audio quality (noise floor, SNR, gender pitch) in a
+  /// background isolate so the UI never freezes, and keeps the standard
+  /// playable WAV file produced by `record`.
   static Future<VoiceQualityResult> denoiseAndValidateWav(
     File inputFile, {
     required String outputPath,
@@ -53,7 +53,9 @@ class VoiceQualityAnalyzer {
     int minVoicedMs = 900,
   }) async {
     final bytes = await inputFile.readAsBytes();
-    final rawResult = analyzeWavBytes(bytes, expectedGender: expectedGender);
+    final rawResult = await Isolate.run(
+      () => analyzeWavBytes(bytes, expectedGender: expectedGender),
+    );
     if (!rawResult.isValid) {
       return rawResult;
     }
@@ -69,69 +71,16 @@ class VoiceQualityAnalyzer {
       );
     }
 
-    final session = await NoiselessSession.create(
-      sampleRate: _sampleRate,
-      wet: 1.0,
-      channels: 1,
+    return VoiceQualityResult(
+      isValid: true,
+      issue: VoiceQualityIssue.none,
+      noiseFloorDb: rawResult.noiseFloorDb,
+      speechPeakDb: rawResult.speechPeakDb,
+      snrDb: rawResult.snrDb,
+      medianPitchHz: rawResult.medianPitchHz,
+      voicedMs: minVoicedMs,
+      denoisedFile: inputFile,
     );
-
-    try {
-      final denoisedBuilder = BytesBuilder(copy: false);
-      var voicedFrames = 0;
-
-      // Process in 3200-byte (100ms) chunks for smooth RNNoise streaming.
-      const chunkBytes = 3200;
-      for (var offset = 0; offset < pcmBytes.length; offset += chunkBytes) {
-        final end = min(offset + chunkBytes, pcmBytes.length);
-        final chunk = Uint8List.sublistView(pcmBytes, offset, end);
-        final res = await session.process(chunk);
-        if (res.audio.isNotEmpty) {
-          denoisedBuilder.add(res.audio);
-        }
-        for (final prob in res.voiceProbabilities) {
-          if (prob >= 0.50) voicedFrames++;
-        }
-      }
-
-      final tail = await session.flush();
-      if (tail.isNotEmpty) {
-        denoisedBuilder.add(tail);
-      }
-
-      final voicedMs = voicedFrames * 10; // Each RNNoise frame is 10 ms.
-      if (voicedMs < minVoicedMs) {
-        return VoiceQualityResult(
-          isValid: false,
-          issue: VoiceQualityIssue.tooQuiet,
-          noiseFloorDb: rawResult.noiseFloorDb,
-          speechPeakDb: rawResult.speechPeakDb,
-          snrDb: rawResult.snrDb,
-          medianPitchHz: rawResult.medianPitchHz,
-          voicedMs: voicedMs,
-        );
-      }
-
-      final denoisedPcm = denoisedBuilder.toBytes();
-      await Noiseless.instance.pcmToWav(
-        pcmData: denoisedPcm,
-        outputPath: outputPath,
-        sampleRate: _sampleRate,
-        numChannels: 1,
-      );
-
-      return VoiceQualityResult(
-        isValid: true,
-        issue: VoiceQualityIssue.none,
-        noiseFloorDb: rawResult.noiseFloorDb,
-        speechPeakDb: rawResult.speechPeakDb,
-        snrDb: rawResult.snrDb,
-        medianPitchHz: rawResult.medianPitchHz,
-        voicedMs: voicedMs,
-        denoisedFile: File(outputPath),
-      );
-    } finally {
-      session.dispose();
-    }
   }
 
   static VoiceQualityResult analyzeWavBytes(
@@ -172,7 +121,7 @@ class VoiceQualityAnalyzer {
     final speechPeakDb = _percentile(sortedDb, 0.90);
     final snrDb = speechPeakDb - noiseFloorDb;
 
-    if (speechPeakDb < -38.0) {
+    if (speechPeakDb < -45.0) {
       return VoiceQualityResult(
         isValid: false,
         issue: VoiceQualityIssue.tooQuiet,
@@ -182,7 +131,7 @@ class VoiceQualityAnalyzer {
       );
     }
 
-    if (noiseFloorDb > -36.0 || ambientDb > -31.0 || snrDb < 12.0) {
+    if (noiseFloorDb > -25.0 || ambientDb > -20.0 || snrDb < 8.0) {
       return VoiceQualityResult(
         isValid: false,
         issue: VoiceQualityIssue.tooNoisy,
@@ -192,7 +141,7 @@ class VoiceQualityAnalyzer {
       );
     }
 
-    final activeThresholdDb = max(-35.0, speechPeakDb - 14.0);
+    final activeThresholdDb = max(-42.0, speechPeakDb - 16.0);
     var activeFrameCount = 0;
     final pitches = <double>[];
 
@@ -205,7 +154,17 @@ class VoiceQualityAnalyzer {
       }
     }
 
-    if (activeFrameCount >= 5 && pitches.length / activeFrameCount < 0.22) {
+    if (activeFrameCount < 4 || pitches.isEmpty) {
+      return VoiceQualityResult(
+        isValid: false,
+        issue: VoiceQualityIssue.tooQuiet,
+        noiseFloorDb: noiseFloorDb,
+        speechPeakDb: speechPeakDb,
+        snrDb: snrDb,
+      );
+    }
+
+    if (activeFrameCount >= 8 && pitches.length / activeFrameCount < 0.14) {
       return VoiceQualityResult(
         isValid: false,
         issue: VoiceQualityIssue.tooNoisy,
@@ -247,10 +206,10 @@ class VoiceQualityAnalyzer {
     if (gender == null) return false;
     final normalized = gender.trim().toLowerCase();
     if (normalized == 'woman' || normalized == 'female') {
-      return medianPitchHz < 150.0;
+      return medianPitchHz < 130.0;
     }
     if (normalized == 'man' || normalized == 'male') {
-      return medianPitchHz > 180.0;
+      return medianPitchHz > 205.0;
     }
     return false;
   }

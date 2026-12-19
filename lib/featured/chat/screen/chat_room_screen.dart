@@ -396,7 +396,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final myProfileAsync = ref.watch(profileProvider);
     final apiHasActivePlan = myProfileAsync.value?.isActivePlan;
     final hasActivePlan = apiHasActivePlan ?? liveRoom.hasActivePlan;
-    final needsPlan = !liveRoom.canReply || !hasActivePlan;
+    final freeRemaining = myProfileAsync.value?.freeMessagesRemaining ?? 0;
+    final canSendFreeOrPlan = hasActivePlan || freeRemaining > 0;
+    final needsPlan = !liveRoom.canReply || !canSendFreeOrPlan;
 
     final actionState = ref.watch(profileActionsProvider);
     final isBlockActionBusy =
@@ -745,7 +747,48 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   onViewPlans: () =>
                       showSubscriptionPromptSheet(context, isSuperlike: false),
                 )
-              else
+              else ...[
+                if (!hasActivePlan && freeRemaining > 0)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    color: AppColors.primary
+                        .withValues(alpha: isDark ? 0.14 : 0.08),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.bolt_rounded,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
+                        AppSpacing.w6,
+                        Expanded(
+                          child: AppText(
+                            title:
+                                '$freeRemaining free message${freeRemaining == 1 ? '' : 's'} remaining',
+                            fontFamily: AppFonts.urbanistSemiBold,
+                            fontSize: AppFontSize.xs,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => showSubscriptionPromptSheet(
+                            context,
+                            isSuperlike: false,
+                          ),
+                          child: const AppText(
+                            title: 'Upgrade',
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.xs,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 _InputBar(
                   controller: _textController,
                   isDark: isDark,
@@ -755,6 +798,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   onPickImage: _pickImage,
                   surfaceColor: chatTheme.surfaceColor(isDark),
                 ),
+              ],
             ],
           ),
         ),

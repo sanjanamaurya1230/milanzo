@@ -98,7 +98,7 @@ class VoiceVerificationState {
   bool get isVerified =>
       status == VoiceVerificationStatus.verified && recordedAudioPath != null;
   bool get isPlaying => playerState == PlayerState.playing;
-  bool get canContinue => hasMicPermission && isVerified && !isRecording;
+  bool get canContinue => hasMicPermission && isVerified && !isRecording && !isBusy;
 
   VoiceVerificationState copyWith({
     VoiceLanguage? language,

@@ -24,6 +24,13 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
     state = await AsyncValue.guard(_fetch);
   }
 
+  Future<void> silentRefresh() async {
+    final result = await AsyncValue.guard(_fetch);
+    if (result.hasValue) {
+      state = result;
+    }
+  }
+
   /// PATCHes the profile and, on success, replaces state with the fresh
   /// server copy (so EditProfileNotifier — which watches this provider —
   /// re-hydrates from the real saved values, not stale local state).
@@ -93,6 +100,49 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
       photosRemoveIds: photosRemoveIds,
     );
     state = AsyncData(updated);
+  }
+
+  void decrementFreeMessages() {
+    final current = state.asData?.value;
+    if (current == null || current.isActivePlan) return;
+    if (current.freeMessagesRemaining <= 0) return;
+    state = AsyncData(
+      current.copyWith(
+        freeMessagesRemaining: current.freeMessagesRemaining - 1,
+      ),
+    );
+  }
+
+  void markFreeMessagesExhausted() {
+    final current = state.asData?.value;
+    if (current == null || current.isActivePlan) return;
+    if (current.freeMessagesRemaining == 0) return;
+    state = AsyncData(current.copyWith(freeMessagesRemaining: 0));
+  }
+
+  Future<BlueTickVerifyResponse> submitBlueTickVerify({
+    required String aadhaarNumber,
+    required File aadhaarFront,
+    required File aadhaarBack,
+  }) async {
+    final repo = ref.read(profileRepositoryProvider);
+    final res = await repo.submitBlueTickVerify(
+      aadhaarNumber: aadhaarNumber,
+      aadhaarFront: aadhaarFront,
+      aadhaarBack: aadhaarBack,
+    );
+    final current = state.asData?.value;
+    if (current != null) {
+      state = AsyncData(
+        current.copyWith(
+          isVerified: res.isVerified,
+          verificationStatus: res.verificationStatus,
+          clearRejectReason: true,
+          aadhaarNumberMasked: res.aadhaarNumberMasked,
+        ),
+      );
+    }
+    return res;
   }
 }
 
