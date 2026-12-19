@@ -148,7 +148,11 @@ class VoicePromptCard extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.refresh_rounded, size: 14, color: AppColors.gold),
+                    Icon(
+                      Icons.refresh_rounded,
+                      size: 14,
+                      color: AppColors.gold,
+                    ),
                     AppSpacing.w4,
                     AppText(
                       title: AppStrings.voiceNewPromptLabel,
@@ -257,7 +261,8 @@ class VoicePhraseMatchedCard extends StatelessWidget {
                 ),
                 AppSpacing.h2,
                 AppText(
-                  title: 'Tap the mic below and read the phrase once to save your audio.',
+                  title:
+                      'Tap the mic below and read the phrase once to save your audio.',
                   fontFamily: AppFonts.urbanistReg,
                   fontSize: AppFontSize.xs,
                   color: AppColors.textPrimary(isDark),
@@ -296,8 +301,9 @@ class VoicePlaybackCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final totalMs = duration.inMilliseconds;
-    final progress =
-        totalMs > 0 ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
+    final progress = totalMs > 0
+        ? (position.inMilliseconds / totalMs).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
       width: double.infinity,
@@ -322,8 +328,8 @@ class VoicePlaybackCard extends StatelessWidget {
                 isPlaying
                     ? Icons.pause_rounded
                     : (isCompleted
-                        ? Icons.replay_rounded
-                        : Icons.play_arrow_rounded),
+                          ? Icons.replay_rounded
+                          : Icons.play_arrow_rounded),
                 color: AppColors.onPrimary,
                 size: 24,
               ),
@@ -338,7 +344,7 @@ class VoicePlaybackCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const AppText(
-                      title: 'Voice Ready (Tap play to listen)',
+                      title: '(Tap play to listen)',
                       fontFamily: AppFonts.urbanistBold,
                       fontSize: AppFontSize.xs,
                       color: AppColors.success,
@@ -359,8 +365,9 @@ class VoicePlaybackCard extends StatelessWidget {
                     value: progress,
                     minHeight: 5,
                     backgroundColor: AppColors.border(isDark),
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.primary,
+                    ),
                   ),
                 ),
               ],
