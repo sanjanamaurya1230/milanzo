@@ -11,16 +11,24 @@ class SocketService {
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _statusController = StreamController<Map<String, dynamic>>.broadcast();
   final _typingController = StreamController<Map<String, dynamic>>.broadcast();
-  final _presenceController = StreamController<Map<String, dynamic>>.broadcast();
-  final _roomUpdateController = StreamController<Map<String, dynamic>>.broadcast();
+  final _presenceController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final _roomUpdateController =
+      StreamController<Map<String, dynamic>>.broadcast();
   final _connectionController = StreamController<bool>.broadcast();
 
-  final _incomingCallController = StreamController<IncomingCallPayload>.broadcast();
-  final _callAcceptedController = StreamController<CallAcceptedPayload>.broadcast();
-  final _callDeclinedController = StreamController<Map<String, dynamic>>.broadcast();
-  final _callBusyController = StreamController<Map<String, dynamic>>.broadcast();
-  final _callEndedController = StreamController<Map<String, dynamic>>.broadcast();
-  final _callMissedController = StreamController<Map<String, dynamic>>.broadcast();
+  final _incomingCallController =
+      StreamController<IncomingCallPayload>.broadcast();
+  final _callAcceptedController =
+      StreamController<CallAcceptedPayload>.broadcast();
+  final _callDeclinedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final _callBusyController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final _callEndedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final _callMissedController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<ChatMessage> get messages => _messageController.stream;
   Stream<Map<String, dynamic>> get messageStatus => _statusController.stream;
@@ -29,9 +37,12 @@ class SocketService {
   Stream<Map<String, dynamic>> get roomUpdates => _roomUpdateController.stream;
   Stream<bool> get connectionState => _connectionController.stream;
 
-  Stream<IncomingCallPayload> get incomingCall => _incomingCallController.stream;
-  Stream<CallAcceptedPayload> get callAccepted => _callAcceptedController.stream;
-  Stream<Map<String, dynamic>> get callDeclined => _callDeclinedController.stream;
+  Stream<IncomingCallPayload> get incomingCall =>
+      _incomingCallController.stream;
+  Stream<CallAcceptedPayload> get callAccepted =>
+      _callAcceptedController.stream;
+  Stream<Map<String, dynamic>> get callDeclined =>
+      _callDeclinedController.stream;
   Stream<Map<String, dynamic>> get callBusy => _callBusyController.stream;
   Stream<Map<String, dynamic>> get callEnded => _callEndedController.stream;
   Stream<Map<String, dynamic>> get callMissed => _callMissedController.stream;

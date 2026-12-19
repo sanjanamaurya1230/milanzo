@@ -2,14 +2,17 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
+import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/widgets/send_msg_screen.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum SwipeDirection { left, right }
 
-class SwipeCard extends StatefulWidget {
+class SwipeCard extends ConsumerStatefulWidget {
   final SwipeProfile profile;
   final bool isDark;
   final bool isTop;
@@ -32,10 +35,10 @@ class SwipeCard extends StatefulWidget {
   });
 
   @override
-  State<SwipeCard> createState() => SwipeCardState();
+  ConsumerState<SwipeCard> createState() => SwipeCardState();
 }
 
-class SwipeCardState extends State<SwipeCard>
+class SwipeCardState extends ConsumerState<SwipeCard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _flingController = AnimationController(
     vsync: this,
@@ -168,6 +171,12 @@ class SwipeCardState extends State<SwipeCard>
   Widget build(BuildContext context) {
     _screenSize = MediaQuery.of(context).size;
     final p = widget.profile;
+    final onlineUsers = ref.watch(onlineUsersProvider).users;
+    final presenceMap = ref.watch(presenceProvider);
+    final parsedId = int.tryParse(p.id);
+    final isLiveOnline = onlineUsers.any((u) => u.id.toString() == p.id) ||
+        (parsedId != null && (presenceMap[parsedId] ?? false));
+    final isUserOnline = p.isOnline || p.isActive == true || isLiveOnline;
     final photos = p.photos.isNotEmpty
         ? p.photos
         : (p.imageUrl.isNotEmpty ? [p.imageUrl] : <String>[]);
@@ -297,6 +306,41 @@ class SwipeCardState extends State<SwipeCard>
                     ),
                   ),
                 ),
+              if (isUserOnline)
+                Positioned(
+                  top: photos.length > 1 ? 26 : 14,
+                  left: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: AppRadius.circular,
+                      border: Border.all(
+                        color: const Color(0xFF22C55E).withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 8,
+                          color: Color(0xFF22C55E),
+                        ),
+                        AppSpacing.w6,
+                        AppText(
+                          title: 'Online',
+                          fontFamily: AppFonts.urbanistBold,
+                          fontSize: 11,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               Positioned(
                 left: 20,
                 right: 76,
@@ -372,7 +416,7 @@ class SwipeCardState extends State<SwipeCard>
                       AppSpacing.h6,
                       _FactChip(icon: Icons.straighten_outlined, label: p.heightLabel),
                     ],
-                    if (p.distanceLabel.isNotEmpty || p.isActive == true) ...[
+                    if (p.distanceLabel.isNotEmpty || isUserOnline) ...[
                       AppSpacing.h6,
                       Wrap(
                         spacing: 8,
@@ -385,7 +429,7 @@ class SwipeCardState extends State<SwipeCard>
                               label: p.distanceLabel,
                             ),
                           if (p.isNearby) const _NearbyBadge(),
-                          if (p.isActive == true) const _ActiveDot(),
+                          if (isUserOnline) const _ActiveDot(),
                         ],
                       ),
                     ],

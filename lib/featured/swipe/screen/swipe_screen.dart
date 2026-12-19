@@ -4,6 +4,7 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/featured/explore/screen/explore_screen.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
@@ -454,20 +455,69 @@ class _SwipeDeckView extends StatelessWidget {
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.card(isDark).withValues(alpha: 0.85),
-                  borderRadius: AppRadius.circular,
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.border(isDark)
-                        : AppColors.gold.withValues(alpha: 0.32),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ExploreScreen(),
+                      ),
+                    ),
+                    borderRadius: AppRadius.circular,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.card(isDark).withValues(alpha: 0.85),
+                        borderRadius: AppRadius.circular,
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.border(isDark)
+                              : AppColors.gold.withValues(alpha: 0.32),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.explore_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          AppSpacing.w4,
+                          AppText(
+                            title: 'Explore',
+                            fontFamily: AppFonts.urbanistSemiBold,
+                            fontSize: AppFontSize.xs,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                child: _PageDots(
-                  count: deck.isNotEmpty ? deck.first.photoCount : 1,
-                ),
+                  AppSpacing.w8,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.card(isDark).withValues(alpha: 0.85),
+                      borderRadius: AppRadius.circular,
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.border(isDark)
+                            : AppColors.gold.withValues(alpha: 0.32),
+                      ),
+                    ),
+                    child: _PageDots(
+                      count: deck.isNotEmpty ? deck.first.photoCount : 1,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

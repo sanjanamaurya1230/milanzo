@@ -42,6 +42,7 @@ class SwipeProfile {
   final String? distance;
   final int? distanceKm;
   final bool? isActive;
+  final bool isOnline;
 
   // 🔑 NEW — from `is_block` / `is_report` on the feed response. Reflects
   // whether *I* have already blocked/reported this profile.
@@ -88,6 +89,7 @@ class SwipeProfile {
     this.updatedAt,
     this.distanceKm,
     this.isActive,
+    this.isOnline = false,
     this.isBlocked = false,
     this.isReported = false,
   });
@@ -153,6 +155,7 @@ class SwipeProfile {
       updatedAt: updatedAt,
       distanceKm: distanceKm,
       isActive: isActive,
+      isOnline: isOnline,
       isBlocked: isBlocked ?? this.isBlocked,
       isReported: isReported ?? this.isReported,
     );
@@ -190,7 +193,7 @@ class SwipeProfile {
       heightCm: (json['height_cm'] as num?)?.toInt(),
       relationshipType: json['relationship_type'] as String?,
       openTo: _stringList(json['open_to']),
-      moreAbout: _stringList(json['more_about']),
+      moreAbout: _flexibleStringList(json['more_about']),
       religion: json['religion'] as String?,
       familyPlan: json['family_plan'] as String?,
       pets: json['pets'] as String?,
@@ -204,9 +207,10 @@ class SwipeProfile {
       updatedAt: _parseDate(json['updated_at']),
       // FIX: no more `?? 0` default — that made every profile "Nearby".
       distanceKm: (json['distanceKm'] as num?)?.toInt(),
-      isActive: json['is_active'] as bool?,
-      isBlocked: json['is_block'] as bool? ?? false,
-      isReported: json['is_report'] as bool? ?? false,
+      isActive: _toBool(json['is_active']),
+      isOnline: _toBool(json['is_online']) || _toBool(json['isOnline']),
+      isBlocked: _toBool(json['is_block']),
+      isReported: _toBool(json['is_report']),
     );
   }
   static List<String> _flexibleStringList(dynamic raw) {
@@ -259,7 +263,7 @@ class SwipeProfile {
       heightCm: heightCm,
       relationshipType: json['relationship_type'] as String?,
       openTo: _stringList(json['open_to']),
-      moreAbout: _stringList(json['more_about']),
+      moreAbout: _flexibleStringList(json['more_about']),
       religion: json['religion'] as String?,
       familyPlan: json['family_plan'] as String?,
       pets: json['pets'] as String?,
@@ -272,10 +276,21 @@ class SwipeProfile {
       createdAt: _parseDate(json['created_at']),
       updatedAt: _parseDate(json['updated_at']),
       distanceKm: (json['distanceKm'] as num?)?.toInt(),
-      isActive: json['is_active'] as bool?,
-      isBlocked: json['is_block'] as bool? ?? false,
-      isReported: json['is_report'] as bool? ?? false,
+      isActive: _toBool(json['is_active']),
+      isOnline: _toBool(json['is_online']) || _toBool(json['isOnline']),
+      isBlocked: _toBool(json['is_block']),
+      isReported: _toBool(json['is_report']),
     );
+  }
+
+  static bool _toBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1' || v == 'yes';
+    }
+    return false;
   }
 
   static String _cmToHeightLabel(int cm) {

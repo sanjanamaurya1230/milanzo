@@ -5,16 +5,18 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 // import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/core/storage/seen_msg_Storage.dart';
 // import 'package:date_your_love/featured/call/provider/call_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/chat/screen/chat_screen.dart';
-import 'package:date_your_love/featured/explore/screen/explore_screen.dart';
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/featured/like/screen/like_screen.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
+import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
+import 'package:date_your_love/featured/online_users/screen/online_users_screen.dart';
 import 'package:date_your_love/featured/profile/screen/profile_screen.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/featured/swipe/model/match_model.dart';
@@ -40,7 +42,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     with WidgetsBindingObserver {
   static const _tabs = [
     (Icons.local_fire_department_rounded, 'Swipe'),
-    (Icons.explore_rounded, 'Explore'),
+    (Icons.wifi_tethering_rounded, 'Online'),
     (Icons.favorite_rounded, 'Likes'),
     (Icons.chat_bubble_rounded, 'Chat'),
     (Icons.person_rounded, 'Profile'),
@@ -70,6 +72,11 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(locationSyncProvider.notifier).recheckOnResume();
+      final userId = LocalStorage.getUserId();
+      if (userId != null && userId.isNotEmpty) {
+        ref.read(socketServiceProvider).connect(userId);
+        ref.read(onlineUsersSocketServiceProvider).connect(userId);
+      }
     }
   }
 
@@ -109,6 +116,8 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
 
     ref.watch(chatSocketConnectionProvider);
     ref.watch(presenceProvider);
+    ref.watch(onlineUsersSocketConnectionProvider);
+    final onlineUsersCount = ref.watch(onlineUsersProvider).count;
     // ref.watch(callProvider);
 
     final chatRoomsAsync = ref.watch(chatRoomsProvider);
@@ -187,7 +196,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
           index: selected,
           children: const [
             SwipeScreen(),
-            ExploreScreen(),
+            OnlineUsersScreen(),
             LikesScreen(),
             ChatScreen(),
             ProfileScreen(),
@@ -197,9 +206,13 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
           selected: selected,
           isDark: isDark,
           tabs: _tabs,
+          onlineUsersCount: onlineUsersCount,
           unreadChatCount: unreadChatCount,
           onSelect: (i) {
             ref.read(bottomNavProvider.notifier).select(i);
+            if (i == 1) {
+              ref.read(onlineUsersProvider.notifier).refresh();
+            }
             if (i == 2) {
               ref.invalidate(likesProvider);
             }
@@ -473,6 +486,7 @@ class _BottomNavBar extends StatelessWidget {
   final int selected;
   final bool isDark;
   final List<(IconData, String)> tabs;
+  final int onlineUsersCount;
   final int unreadChatCount;
   final ValueChanged<int> onSelect;
 
@@ -480,6 +494,7 @@ class _BottomNavBar extends StatelessWidget {
     required this.selected,
     required this.isDark,
     required this.tabs,
+    required this.onlineUsersCount,
     required this.unreadChatCount,
     required this.onSelect,
   });
@@ -539,28 +554,15 @@ class _BottomNavBar extends StatelessWidget {
                         ]).createShader(bounds),
                         child: Icon(icon, size: AppSizes.iconMd, color: Colors.white),
                       ),
+                      if (i == 1 && onlineUsersCount > 0)
+                        _NavBadge(
+                          count: onlineUsersCount,
+                          color: const Color(0xFF22C55E),
+                        ),
                       if (i == 3 && unreadChatCount > 0)
-                        Positioned(
-                          top: -4,
-                          right: -8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                            child: Text(
-                              unreadChatCount > 99 ? '99+' : '$unreadChatCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                height: 1.0,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
+                        _NavBadge(
+                          count: unreadChatCount,
+                          color: AppColors.primary,
                         ),
                     ],
                   ),
@@ -576,6 +578,39 @@ class _BottomNavBar extends StatelessWidget {
             ),
           );
         }),
+      ),
+    );
+  }
+}
+
+class _NavBadge extends StatelessWidget {
+  final int count;
+  final Color color;
+
+  const _NavBadge({required this.count, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: -4,
+      right: -8,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+        child: Text(
+          count > 99 ? '99+' : '$count',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            height: 1.0,
+          ),
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }

@@ -1,59 +1,21 @@
 {
   "project_info": {
-    "project_number": "647089683568",
-    "project_id": "dateyourlove-5d89b",
-    "storage_bucket": "dateyourlove-5d89b.firebasestorage.app"
+    "project_number": "1096076022961",
+    "project_id": "milanzo-24f5a",
+    "storage_bucket": "milanzo-24f5a.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:647089683568:android:0f4d98f9f8632820ef08b5",
+        "mobilesdk_app_id": "1:1096076022961:android:19cbfd13fa290b95fd3e90",
         "android_client_info": {
-          "package_name": "com.apponrent.date_your_love"
+          "package_name": "com.fc.milanzo"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDQd9zSu5LUpY-YioX32H_hfcnMLf8x0kU"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:647089683568:android:98720c92c35b1215ef08b5",
-        "android_client_info": {
-          "package_name": "com.fc.date_love"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDQd9zSu5LUpY-YioX32H_hfcnMLf8x0kU"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:647089683568:android:05f98b7d045d5800ef08b5",
-        "android_client_info": {
-          "package_name": "com.fc.date_your_love"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDQd9zSu5LUpY-YioX32H_hfcnMLf8x0kU"
+          "current_key": "AIzaSyC3yR2kCFA-BjW3kAFdJwgj3LowQ8FiAcg"
         }
       ],
       "services": {

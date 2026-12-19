@@ -9,6 +9,7 @@ import 'package:date_your_love/core/storage/seen_msg_Storage.dart';
 import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/core/utils/session_reset.dart';
 import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
+import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/featured/profile/model/policy_model.dart';
 import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
 import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
@@ -612,6 +613,7 @@ class _LogoutButton extends ConsumerWidget {
                 await LocalStorage.clear();
                 sl<ApiClient>().clearAuthToken();
                 ref.read(socketServiceProvider).disconnect();
+                ref.read(onlineUsersSocketServiceProvider).disconnect();
                 invalidateUserScopedProviders(ref);
 
                 if (context.mounted) {

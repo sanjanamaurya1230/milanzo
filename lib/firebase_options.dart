@@ -41,46 +41,46 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDj6BOwWMvFnJIt0fTHRSdtRoiBWXD219Y',
-    appId: '1:647089683568:web:ecf3165ec8f1d8f3ef08b5',
-    messagingSenderId: '647089683568',
-    projectId: 'dateyourlove-5d89b',
-    authDomain: 'dateyourlove-5d89b.firebaseapp.com',
-    storageBucket: 'dateyourlove-5d89b.firebasestorage.app',
-    measurementId: 'G-SX8Z7YKRMK',
+    apiKey: 'AIzaSyBmzjJwThUozusg99hLRvI3SfdX6WRLr_k',
+    appId: '1:1096076022961:web:3da61b1ee860e809fd3e90',
+    messagingSenderId: '1096076022961',
+    projectId: 'milanzo-24f5a',
+    authDomain: 'milanzo-24f5a.firebaseapp.com',
+    storageBucket: 'milanzo-24f5a.firebasestorage.app',
+    measurementId: 'G-8Y5K8K6THM',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDQd9zSu5LUpY-YioX32H_hfcnMLf8x0kU',
-    appId: '1:647089683568:android:98720c92c35b1215ef08b5',
-    messagingSenderId: '647089683568',
-    projectId: 'dateyourlove-5d89b',
-    storageBucket: 'dateyourlove-5d89b.firebasestorage.app',
+    apiKey: 'AIzaSyC3yR2kCFA-BjW3kAFdJwgj3LowQ8FiAcg',
+    appId: '1:1096076022961:android:19cbfd13fa290b95fd3e90',
+    messagingSenderId: '1096076022961',
+    projectId: 'milanzo-24f5a',
+    storageBucket: 'milanzo-24f5a.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBmLVn_ObyzJ1rPjAld9HEXCoi40f6dK_k',
-    appId: '1:647089683568:ios:12b1966e7f238ad9ef08b5',
-    messagingSenderId: '647089683568',
-    projectId: 'dateyourlove-5d89b',
-    storageBucket: 'dateyourlove-5d89b.firebasestorage.app',
+    apiKey: 'AIzaSyAczylr4_C_74em66cdDVf9SZLokDl92-4',
+    appId: '1:1096076022961:ios:49281f0214ced728fd3e90',
+    messagingSenderId: '1096076022961',
+    projectId: 'milanzo-24f5a',
+    storageBucket: 'milanzo-24f5a.firebasestorage.app',
     iosBundleId: 'com.fc.dateYourLove',
   );
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyBmLVn_ObyzJ1rPjAld9HEXCoi40f6dK_k',
-    appId: '1:647089683568:ios:12b1966e7f238ad9ef08b5',
-    messagingSenderId: '647089683568',
-    projectId: 'dateyourlove-5d89b',
-    storageBucket: 'dateyourlove-5d89b.firebasestorage.app',
+    apiKey: 'AIzaSyAczylr4_C_74em66cdDVf9SZLokDl92-4',
+    appId: '1:1096076022961:ios:49281f0214ced728fd3e90',
+    messagingSenderId: '1096076022961',
+    projectId: 'milanzo-24f5a',
+    storageBucket: 'milanzo-24f5a.firebasestorage.app',
     iosBundleId: 'com.fc.dateYourLove',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDj6BOwWMvFnJIt0fTHRSdtRoiBWXD219Y',
-    appId: '1:647089683568:web:d4ad21228436d09cef08b5',
-    messagingSenderId: '647089683568',
-    projectId: 'dateyourlove-5d89b',
-    authDomain: 'dateyourlove-5d89b.firebaseapp.com',
-    storageBucket: 'dateyourlove-5d89b.firebasestorage.app',
-    measurementId: 'G-30H9GV50QC',
+    apiKey: 'AIzaSyBmzjJwThUozusg99hLRvI3SfdX6WRLr_k',
+    appId: '1:1096076022961:web:90524ddca983aa72fd3e90',
+    messagingSenderId: '1096076022961',
+    projectId: 'milanzo-24f5a',
+    authDomain: 'milanzo-24f5a.firebaseapp.com',
+    storageBucket: 'milanzo-24f5a.firebasestorage.app',
+    measurementId: 'G-4X5N59SL58',
   );
 }

@@ -7,7 +7,10 @@ import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
+import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
+import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/onboarding/provider/onboarding_options_provider.dart';
+import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
@@ -70,6 +73,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     super.initState();
     _entranceController.forward();
     ref.read(onboardingOptionsProvider);
+
+    if (LocalStorage.isLoggedIn()) {
+      ref.read(presenceProvider);
+      ref.read(chatSocketConnectionProvider);
+      ref.read(onlineUsersProvider);
+      ref.read(onlineUsersSocketConnectionProvider);
+    }
 
     _navTimer = Timer(AppDurations.splash, () {
       if (!mounted) return;

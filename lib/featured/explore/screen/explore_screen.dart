@@ -77,6 +77,29 @@ class ExploreScreen extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
+                            if (Navigator.of(context).canPop()) ...[
+                              InkWell(
+                                onTap: () => Navigator.of(context).pop(),
+                                borderRadius: AppRadius.circular,
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface(isDark)
+                                        .withValues(alpha: 0.9),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppColors.border(isDark),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_back_ios_new_rounded,
+                                    size: 18,
+                                    color: AppColors.textPrimary(isDark),
+                                  ),
+                                ),
+                              ),
+                              AppSpacing.w12,
+                            ],
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

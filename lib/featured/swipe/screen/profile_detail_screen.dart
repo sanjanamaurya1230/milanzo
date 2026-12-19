@@ -249,12 +249,24 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
         ? p.photos
         : (p.imageUrl.isNotEmpty ? [p.imageUrl] : <String>[]);
     final hasBasics =
+        p.job.isNotEmpty ||
+        p.heightLabel.isNotEmpty ||
+        p.heightCm != null ||
+        p.gender.isNotEmpty ||
+        (p.pronouns != null && p.pronouns!.isNotEmpty) ||
+        (p.relationshipType != null && p.relationshipType!.isNotEmpty) ||
+        (p.religion != null && p.religion!.isNotEmpty) ||
+        (p.familyPlan != null && p.familyPlan!.isNotEmpty) ||
+        (p.pets != null && p.pets!.isNotEmpty) ||
         p.education.isNotEmpty ||
-            p.communicationStyle.isNotEmpty ||
-            p.loveStyle.isNotEmpty ||
-            p.zodiac.isNotEmpty;
+        p.communicationStyle.isNotEmpty ||
+        p.loveStyle.isNotEmpty ||
+        p.zodiac.isNotEmpty;
     final hasLifestyle =
-        p.smokingHabit.isNotEmpty || p.drinkingHabit.isNotEmpty;
+        p.smokingHabit.isNotEmpty ||
+        p.drinkingHabit.isNotEmpty ||
+        (p.lifestyleWorkout != null && p.lifestyleWorkout!.isNotEmpty) ||
+        (p.diet != null && p.diet!.isNotEmpty);
 
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
@@ -293,6 +305,41 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (p.isOnline) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF22C55E)
+                                  .withValues(alpha: 0.14),
+                              borderRadius: AppRadius.circular,
+                              border: Border.all(
+                                color: const Color(0xFF22C55E)
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 8,
+                                  color: Color(0xFF22C55E),
+                                ),
+                                AppSpacing.w6,
+                                AppText(
+                                  title: 'Online Now',
+                                  fontFamily: AppFonts.urbanistBold,
+                                  fontSize: AppFontSize.xs,
+                                  color: Color(0xFF22C55E),
+                                ),
+                              ],
+                            ),
+                          ),
+                          AppSpacing.h14,
+                        ],
                         if (p.bio.isNotEmpty) ...[
                           _AboutMeCard(
                             isDark: isDark,
@@ -302,6 +349,21 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                               isBlocked: isBlocked,
                               isReported: isReported,
                             ),
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.prompt != null && p.prompt!.isNotEmpty) ...[
+                          _SectionCard(
+                            isDark: isDark,
+                            title: 'Prompt',
+                            icon: Icons.format_quote_rounded,
+                            rows: [
+                              _DetailRowData(
+                                label: 'Answer',
+                                icon: Icons.chat_bubble_outline_rounded,
+                                value: p.prompt!,
+                              ),
+                            ],
                           ),
                           AppSpacing.h14,
                         ],
@@ -323,6 +385,19 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                                   icon: Icons.local_bar_outlined,
                                   value: p.drinkingHabit,
                                 ),
+                              if (p.lifestyleWorkout != null &&
+                                  p.lifestyleWorkout!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Workout',
+                                  icon: Icons.fitness_center_rounded,
+                                  value: p.lifestyleWorkout!,
+                                ),
+                              if (p.diet != null && p.diet!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Diet',
+                                  icon: Icons.restaurant_outlined,
+                                  value: p.diet!,
+                                ),
                             ],
                           ),
                           AppSpacing.h14,
@@ -333,6 +408,59 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                             title: 'Basics',
                             icon: Icons.badge_outlined,
                             rows: [
+                              if (p.job.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Job',
+                                  icon: Icons.work_outline_rounded,
+                                  value: p.job,
+                                ),
+                              if (p.heightLabel.isNotEmpty ||
+                                  p.heightCm != null)
+                                _DetailRowData(
+                                  label: 'Height',
+                                  icon: Icons.height_rounded,
+                                  value: p.heightLabel.isNotEmpty
+                                      ? p.heightLabel
+                                      : '${p.heightCm} cm',
+                                ),
+                              if (p.gender.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Gender',
+                                  icon: Icons.person_outline_rounded,
+                                  value: p.gender,
+                                ),
+                              if (p.pronouns != null && p.pronouns!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Pronouns',
+                                  icon: Icons.record_voice_over_outlined,
+                                  value: p.pronouns!,
+                                ),
+                              if (p.relationshipType != null &&
+                                  p.relationshipType!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Relationship Type',
+                                  icon: Icons.people_outline_rounded,
+                                  value: p.relationshipType!,
+                                ),
+                              if (p.religion != null && p.religion!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Religion',
+                                  icon: Icons.auto_awesome_outlined,
+                                  value: p.religion!,
+                                ),
+                              if (p.familyPlan != null &&
+                                  p.familyPlan!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Family Plan',
+                                  icon: Icons.home_outlined,
+                                  value: p.familyPlan!,
+                                ),
+                              if (p.pets != null && p.pets!.isNotEmpty)
+                                _DetailRowData(
+                                  label: 'Pets',
+                                  icon: Icons.pets_rounded,
+                                  value: p.pets!,
+                                ),
                               if (p.education.isNotEmpty)
                                 _DetailRowData(
                                   label: 'Education',
@@ -357,6 +485,68 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                                   icon: Icons.dark_mode_outlined,
                                   value: p.zodiac,
                                 ),
+                            ],
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.moreAbout.isNotEmpty) ...[
+                          _SectionCard(
+                            isDark: isDark,
+                            title: 'More About Me',
+                            icon: Icons.auto_stories_outlined,
+                            rows: p.moreAbout
+                                .map(
+                                  (item) => _DetailRowData(
+                                    label: 'Note',
+                                    icon: Icons.check_circle_outline_rounded,
+                                    value: item,
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.openTo.isNotEmpty) ...[
+                          _SectionCard(
+                            isDark: isDark,
+                            title: 'Open To',
+                            icon: Icons.explore_outlined,
+                            rows: [
+                              _DetailRowData(
+                                label: 'Looking for',
+                                icon: Icons.favorite_outline_rounded,
+                                value: p.openTo.join(', '),
+                              ),
+                            ],
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.languages.isNotEmpty) ...[
+                          _SectionCard(
+                            isDark: isDark,
+                            title: 'Languages',
+                            icon: Icons.translate_rounded,
+                            rows: [
+                              _DetailRowData(
+                                label: 'Speaks',
+                                icon: Icons.language_rounded,
+                                value: p.languagesText,
+                              ),
+                            ],
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.interestedIn.isNotEmpty) ...[
+                          _SectionCard(
+                            isDark: isDark,
+                            title: 'Interested In',
+                            icon: Icons.wc_rounded,
+                            rows: [
+                              _DetailRowData(
+                                label: 'Preference',
+                                icon: Icons.favorite_outline_rounded,
+                                value: p.interestedIn.join(', '),
+                              ),
                             ],
                           ),
                           AppSpacing.h14,

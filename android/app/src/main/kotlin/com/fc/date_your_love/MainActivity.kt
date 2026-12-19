@@ -1,4 +1,4 @@
-package com.fc.date_love
+package com.fc.milanzo
 
 import android.os.Bundle
 import android.view.WindowManager
