@@ -32,23 +32,10 @@ class PlanDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
-  int _selectedIndex = 0;
-  late final PageController _pageController =
-  PageController(viewportFraction: 0.52);
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
+  late int _selectedIndex = widget.plan.durations.length >= 2 ? 1 : 0;
 
   void _selectIndex(int index) {
     setState(() => _selectedIndex = index);
-    _pageController.animateToPage(
-      index,
-      duration: AppDurations.normal,
-      curve: Curves.easeOut,
-    );
   }
 
   Future<void> _onContinue(PlanDuration duration) async {
@@ -59,7 +46,10 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
 
     if (success) {
       Navigator.of(context).pop();
-      AppToast.success(context, 'Successfully Subscribed to ${widget.plan.planName} · ${duration.label}!');
+      AppToast.success(
+        context,
+        'Successfully Subscribed to ${widget.plan.planName} · ${duration.label}!',
+      );
     } else {
       final error = ref.read(subscriptionProvider).errorMessage;
       AppToast.error(context, error ?? 'Payment could not be completed.');
@@ -73,13 +63,28 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final activeSubAsync = ref.watch(activeSubscriptionProvider);
     final plan = widget.plan;
     final accent = _planAccent(plan.planName);
-    final selectedDuration =
-    plan.durations.isNotEmpty ? plan.durations[_selectedIndex] : null;
+    final durations = plan.durations;
+    final safeIndex = durations.isEmpty
+        ? 0
+        : _selectedIndex.clamp(0, durations.length - 1);
+    final selectedDuration = durations.isNotEmpty ? durations[safeIndex] : null;
 
     final activeSub = activeSubAsync.value;
     final isThisPlanActive = activeSub != null && activeSub.planId == plan.planId;
     final isThisDurationActive =
         isThisPlanActive && activeSub.durationId == selectedDuration?.id;
+
+    final baseDailyRate = durations.isEmpty
+        ? 0.0
+        : durations
+            .map((d) => d.perDayPrice)
+            .reduce((a, b) => a > b ? a : b);
+
+    final maxDays = durations.isEmpty
+        ? 0
+        : durations
+            .map((d) => d.durationDays)
+            .reduce((a, b) => a > b ? a : b);
 
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
@@ -94,11 +99,10 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 15),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppSpacing.h8,
                     if (activeSub != null) ...[
                       _ActivePlanBanner(
                         isDark: isDark,
@@ -110,28 +114,37 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                       ),
                       AppSpacing.h16,
                     ],
-                    Text(
-                      plan.description.isNotEmpty
-                          ? plan.description
-                          : 'Unlock everything ${plan.planName} has to offer.',
-                      style: TextStyle(
-                        fontFamily: AppFonts.frauncesSemiBold,
-                        fontSize: AppFontSize.xxl,
-                        color: AppColors.textPrimary(isDark),
-                        height: 1.25,
-                      ),
+                    _PlanIntroHeader(
+                      plan: plan,
+                      selectedDuration: selectedDuration,
+                      accent: accent,
+                      isDark: isDark,
                     ),
                     AppSpacing.h20,
-                    Text(
-                      'Select a Plan',
-                      style: TextStyle(
-                        fontFamily: AppFonts.urbanistSemiBold,
-                        fontSize: AppFontSize.md,
-                        color: AppColors.textSecondary(isDark),
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Choose Your Pass',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.lg,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                        if (selectedDuration != null)
+                          Text(
+                            selectedDuration.label,
+                            style: TextStyle(
+                              fontFamily: AppFonts.urbanistSemiBold,
+                              fontSize: AppFontSize.sm,
+                              color: accent,
+                            ),
+                          ),
+                      ],
                     ),
                     AppSpacing.h12,
-                    if (plan.durations.isEmpty)
+                    if (durations.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(
@@ -143,61 +156,79 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                           ),
                         ),
                       )
+                    else if (durations.length <= 3)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (int i = 0; i < durations.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(
+                              child: _DurationCard(
+                                duration: durations[i],
+                                accent: accent,
+                                isDark: isDark,
+                                selected: i == safeIndex,
+                                badgeText: _badgeForDuration(
+                                  durations[i],
+                                  index: i,
+                                  total: durations.length,
+                                  maxDays: maxDays,
+                                  baseDailyRate: baseDailyRate,
+                                  isActive: isThisPlanActive &&
+                                      activeSub.durationId == durations[i].id,
+                                ),
+                                isActive: isThisPlanActive &&
+                                    activeSub.durationId == durations[i].id,
+                                savingsPercent:
+                                    durations[i].savingsPercent(baseDailyRate),
+                                onTap: () => _selectIndex(i),
+                              ),
+                            ),
+                          ],
+                        ],
+                      )
                     else
                       SizedBox(
-                        height: 148,
-                        child: PageView.builder(
-                          controller: _pageController,
-                          itemCount: plan.durations.length,
-                          onPageChanged: (i) => setState(() => _selectedIndex = i),
+                        height: 174,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: durations.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
                           itemBuilder: (context, i) {
-                            final duration = plan.durations[i];
+                            final duration = durations[i];
                             final isActiveCard = isThisPlanActive &&
                                 activeSub.durationId == duration.id;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                            return SizedBox(
+                              width: 132,
                               child: _DurationCard(
                                 duration: duration,
                                 accent: accent,
                                 isDark: isDark,
-                                selected: i == _selectedIndex,
-                                isPopular: i == 0,
+                                selected: i == safeIndex,
+                                badgeText: _badgeForDuration(
+                                  duration,
+                                  index: i,
+                                  total: durations.length,
+                                  maxDays: maxDays,
+                                  baseDailyRate: baseDailyRate,
+                                  isActive: isActiveCard,
+                                ),
                                 isActive: isActiveCard,
+                                savingsPercent:
+                                    duration.savingsPercent(baseDailyRate),
                                 onTap: () => _selectIndex(i),
                               ),
                             );
                           },
                         ),
                       ),
-                    if (plan.durations.length > 1) ...[
-                      AppSpacing.h12,
-                      _PageDots(
-                        count: plan.durations.length,
-                        selected: _selectedIndex,
-                        accent: accent,
-                        isDark: isDark,
-                      ),
-                    ],
-                    AppSpacing.h20,
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.border(isDark)),
-                        borderRadius: AppRadius.circular,
-                      ),
-                      child: Text(
-                        'Included with ${plan.planName}',
-                        style: TextStyle(
-                          fontFamily: AppFonts.urbanistSemiBold,
-                          fontSize: AppFontSize.sm,
-                          color: AppColors.textSecondary(isDark),
-                        ),
-                      ),
+                    AppSpacing.h24,
+                    _FeaturesCard(
+                      planName: plan.planName,
+                      features: plan.features,
+                      accent: accent,
+                      isDark: isDark,
                     ),
-                    AppSpacing.h14,
-                    for (final feature in plan.features)
-                      _FeatureRow(label: feature, accent: accent, isDark: isDark),
-                    AppSpacing.h16,
                   ],
                 ),
               ),
@@ -210,17 +241,139 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
               label: isThisDurationActive
                   ? 'Currently Active'
                   : selectedDuration == null
-                  ? 'Continue'
-                  : 'Continue for \u20b9${selectedDuration.price} total',
+                      ? 'Continue'
+                      : 'Continue · \u20b9${selectedDuration.price}',
               onTap: (selectedDuration == null ||
-                  subscribeState.isBusy ||
-                  isThisDurationActive)
+                      subscribeState.isBusy ||
+                      isThisDurationActive)
                   ? null
                   : () => _onContinue(selectedDuration),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  String? _badgeForDuration(
+    PlanDuration duration, {
+    required int index,
+    required int total,
+    required int maxDays,
+    required double baseDailyRate,
+    required bool isActive,
+  }) {
+    if (isActive) return 'ACTIVE';
+    if (total > 1 &&
+        duration.durationDays == maxDays &&
+        duration.savingsPercent(baseDailyRate) > 0) {
+      return 'BEST VALUE';
+    }
+    if (total >= 3 && index == 1) return 'POPULAR';
+    return null;
+  }
+}
+
+class _PlanIntroHeader extends StatelessWidget {
+  final Plan plan;
+  final PlanDuration? selectedDuration;
+  final Color accent;
+  final bool isDark;
+
+  const _PlanIntroHeader({
+    required this.plan,
+    required this.selectedDuration,
+    required this.accent,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+            borderRadius: AppRadius.circular,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.workspace_premium_rounded, size: 14, color: accent),
+              const SizedBox(width: 5),
+              Text(
+                plan.planName.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: 11,
+                  letterSpacing: 0.8,
+                  color: accent,
+                ),
+              ),
+            ],
+          ),
+        ),
+        AppSpacing.h12,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(
+                plan.description.isNotEmpty
+                    ? plan.description
+                    : 'Unlock everything ${plan.planName} has to offer.',
+                style: TextStyle(
+                  fontFamily: AppFonts.frauncesSemiBold,
+                  fontSize: AppFontSize.xxl,
+                  color: AppColors.textPrimary(isDark),
+                  height: 1.28,
+                ),
+              ),
+            ),
+            if (selectedDuration != null) ...[
+              AppSpacing.w12,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    selectedDuration!.label,
+                    style: TextStyle(
+                      fontFamily: AppFonts.urbanistSemiBold,
+                      fontSize: AppFontSize.xs,
+                      color: AppColors.textSecondary(isDark),
+                    ),
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '\u20b9',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.lg,
+                            color: accent,
+                          ),
+                        ),
+                        TextSpan(
+                          text: '${selectedDuration!.price}',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistExtraBold,
+                            fontSize: 32,
+                            color: AppColors.textPrimary(isDark),
+                            height: 1.05,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }
@@ -290,12 +443,25 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Row(
         children: [
           GestureDetector(
             onTap: onClose,
-            child: Icon(Icons.close_rounded, color: AppColors.textPrimary(isDark), size: 24),
+            child: Container(
+              height: 38,
+              width: 38,
+              decoration: BoxDecoration(
+                color: AppColors.card(isDark),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border(isDark)),
+              ),
+              child: Icon(
+                Icons.close_rounded,
+                color: AppColors.textPrimary(isDark),
+                size: 20,
+              ),
+            ),
           ),
           Expanded(
             child: Center(
@@ -304,13 +470,13 @@ class _Header extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: AppFonts.urbanistExtraBold,
                   fontSize: AppFontSize.lg,
-                  color: accent,
-                  letterSpacing: 1,
+                  color: AppColors.textPrimary(isDark),
+                  letterSpacing: 1.1,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 24),
+          const SizedBox(width: 38),
         ],
       ),
     );
@@ -322,8 +488,9 @@ class _DurationCard extends StatelessWidget {
   final Color accent;
   final bool isDark;
   final bool selected;
-  final bool isPopular;
+  final String? badgeText;
   final bool isActive;
+  final int savingsPercent;
   final VoidCallback onTap;
 
   const _DurationCard({
@@ -331,87 +498,153 @@ class _DurationCard extends StatelessWidget {
     required this.accent,
     required this.isDark,
     required this.selected,
-    required this.isPopular,
+    required this.badgeText,
     required this.isActive,
+    required this.savingsPercent,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isBestValue = badgeText == 'BEST VALUE';
+    final badgeBg = isActive
+        ? accent
+        : isBestValue
+            ? AppColors.gold
+            : accent;
+    final badgeFg = isBestValue && !isActive ? AppColors.plum : Colors.white;
+    final perDay = duration.perDayPrice;
+    final perDayText = perDay == perDay.roundToDouble()
+        ? '\u20b9${perDay.round()}/day'
+        : '\u20b9${perDay.toStringAsFixed(0)}/day';
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: AppDurations.fast,
         curve: Curves.easeOut,
-        padding: const EdgeInsets.all(16),
+        height: 168,
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
         decoration: BoxDecoration(
-          color: AppColors.card(isDark),
-          borderRadius: AppRadius.lg,
+          color: selected
+              ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+              : AppColors.card(isDark),
+          borderRadius: AppRadius.xl,
           border: Border.all(
             color: selected ? accent : AppColors.border(isDark),
-            width: selected ? 1.6 : 1,
+            width: selected ? 2 : 1,
           ),
-          boxShadow: [AppColors.softShadow(opacity: isDark ? 0.3 : 0.08)],
+          boxShadow: [
+            if (selected)
+              BoxShadow(
+                color: accent.withValues(alpha: isDark ? 0.25 : 0.16),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              )
+            else
+              AppColors.softShadow(opacity: isDark ? 0.25 : 0.06, blur: 10),
+          ],
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SizedBox(
-              height: 16,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (isActive)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          height: 6,
-                          width: 6,
-                          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Active',
-                          style: TextStyle(
-                            fontFamily: AppFonts.urbanistBold,
-                            fontSize: AppFontSize.xs,
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (isPopular)
-                    Text(
-                      'Popular',
-                      style: TextStyle(
-                        fontFamily: AppFonts.urbanistBold,
-                        fontSize: AppFontSize.xs,
-                        color: accent,
-                      ),
-                    ),
-                  if (selected)
-                    Icon(Icons.check_circle_rounded, size: 18, color: accent),
-                ],
-              ),
-            ),
-            AppSpacing.h10,
+            if (badgeText != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: AppRadius.circular,
+                ),
+                child: Text(
+                  badgeText!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.urbanistExtraBold,
+                    fontSize: 9,
+                    letterSpacing: 0.5,
+                    color: badgeFg,
+                  ),
+                ),
+              )
+            else
+              const SizedBox(height: 18),
             Text(
               duration.label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: AppFonts.urbanistExtraBold,
-                fontSize: AppFontSize.lg,
+                fontFamily: AppFonts.urbanistBold,
+                fontSize: AppFontSize.sm,
                 color: AppColors.textPrimary(isDark),
               ),
             ),
-            const Spacer(),
-            Text(
-              '\u20b9${duration.perWeekPrice.toStringAsFixed(2)}/wk',
-              style: TextStyle(
-                fontFamily: AppFonts.urbanistMed,
-                fontSize: AppFontSize.xs,
-                color: AppColors.textSecondary(isDark),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '\u20b9',
+                      style: TextStyle(
+                        fontFamily: AppFonts.urbanistBold,
+                        fontSize: AppFontSize.lg,
+                        color: selected
+                            ? accent
+                            : AppColors.textSecondary(isDark),
+                      ),
+                    ),
+                    TextSpan(
+                      text: '${duration.price}',
+                      style: TextStyle(
+                        fontFamily: AppFonts.urbanistExtraBold,
+                        fontSize: 28,
+                        color: AppColors.textPrimary(isDark),
+                        height: 1.05,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ),
+            Column(
+              children: [
+                Text(
+                  perDayText,
+                  style: TextStyle(
+                    fontFamily: AppFonts.urbanistSemiBold,
+                    fontSize: AppFontSize.xs,
+                    color: AppColors.textSecondary(isDark),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (savingsPercent > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.success.withValues(alpha: 0.14),
+                      borderRadius: AppRadius.circular,
+                    ),
+                    child: Text(
+                      'Save $savingsPercent%',
+                      style: const TextStyle(
+                        fontFamily: AppFonts.urbanistBold,
+                        fontSize: 10,
+                        color: AppColors.success,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 16,
+                    color: selected ? accent : AppColors.textHint(isDark),
+                  ),
+              ],
             ),
           ],
         ),
@@ -420,63 +653,113 @@ class _DurationCard extends StatelessWidget {
   }
 }
 
-class _PageDots extends StatelessWidget {
-  final int count;
-  final int selected;
+class _FeaturesCard extends StatelessWidget {
+  final String planName;
+  final List<String> features;
   final Color accent;
   final bool isDark;
-  const _PageDots({
-    required this.count,
-    required this.selected,
+
+  const _FeaturesCard({
+    required this.planName,
+    required this.features,
     required this.accent,
     required this.isDark,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(count, (i) {
-        final isActive = i == selected;
-        return AnimatedContainer(
-          duration: AppDurations.fast,
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          height: 6,
-          width: isActive ? 18 : 6,
-          decoration: BoxDecoration(
-            color: isActive ? accent : AppColors.border(isDark),
-            borderRadius: BorderRadius.circular(3),
-          ),
-        );
-      }),
-    );
+  IconData _iconForFeature(String feature) {
+    final lower = feature.toLowerCase();
+    if (lower.contains('chat') || lower.contains('message')) {
+      return Icons.chat_bubble_rounded;
+    }
+    if (lower.contains('super like')) {
+      return Icons.star_rounded;
+    }
+    if (lower.contains('like')) {
+      return Icons.favorite_rounded;
+    }
+    if (lower.contains('video') || lower.contains('call')) {
+      return Icons.videocam_rounded;
+    }
+    if (lower.contains('premium') || lower.contains('all')) {
+      return Icons.workspace_premium_rounded;
+    }
+    return Icons.check_rounded;
   }
-}
-
-class _FeatureRow extends StatelessWidget {
-  final String label;
-  final Color accent;
-  final bool isDark;
-  const _FeatureRow({required this.label, required this.accent, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card(isDark),
+        borderRadius: AppRadius.xl,
+        border: Border.all(
+          color: AppColors.border(isDark).withValues(alpha: 0.8),
+        ),
+        boxShadow: [
+          AppColors.softShadow(opacity: isDark ? 0.25 : 0.05, blur: 14),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.check_rounded, color: accent, size: 18),
-          AppSpacing.w12,
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppFonts.urbanistMed,
-                fontSize: AppFontSize.md,
-                color: AppColors.textPrimary(isDark),
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, color: accent, size: 18),
+              AppSpacing.w8,
+              Text(
+                'Included with $planName',
+                style: TextStyle(
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.md,
+                  color: AppColors.textPrimary(isDark),
+                ),
               ),
-            ),
+            ],
           ),
+          AppSpacing.h12,
+          for (int i = 0; i < features.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 16,
+                thickness: 0.6,
+                color: AppColors.divider(isDark),
+              ),
+            Row(
+              children: [
+                Container(
+                  height: 32,
+                  width: 32,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    _iconForFeature(features[i]),
+                    color: accent,
+                    size: 16,
+                  ),
+                ),
+                AppSpacing.w12,
+                Expanded(
+                  child: Text(
+                    features[i],
+                    style: TextStyle(
+                      fontFamily: AppFonts.urbanistSemiBold,
+                      fontSize: AppFontSize.md,
+                      color: AppColors.textPrimary(isDark),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.check_rounded,
+                  color: AppColors.success,
+                  size: 18,
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -501,8 +784,14 @@ class _BottomCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      decoration: BoxDecoration(
+        color: AppColors.bg(isDark),
+        border: Border(
+          top: BorderSide(color: AppColors.divider(isDark), width: 0.8),
+        ),
+      ),
       child: Column(
         children: [
           if (!isCurrentActiveDuration)
@@ -524,11 +813,15 @@ class _BottomCta extends StatelessWidget {
                     ),
                     TextSpan(
                       text: 'Terms',
-                      style: TextStyle(color: accent, fontFamily: AppFonts.urbanistSemiBold),
+                      style: TextStyle(
+                        color: accent,
+                        fontFamily: AppFonts.urbanistSemiBold,
+                      ),
                     ),
                     const TextSpan(text: '.'),
                   ],
                 ),
+                textAlign: TextAlign.center,
               ),
             ),
           AppButton(

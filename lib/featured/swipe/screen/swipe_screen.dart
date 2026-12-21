@@ -39,9 +39,12 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
     curve: Curves.easeOut,
   );
   late final Animation<Offset> _entranceSlide =
-  Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(
-    CurvedAnimation(parent: _entranceController, curve: Curves.easeOutCubic),
-  );
+      Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: _entranceController,
+          curve: Curves.easeOutCubic,
+        ),
+      );
 
   @override
   void dispose() {
@@ -78,7 +81,8 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
     if (!mounted) return;
     if (outcome.status == SwipeActionStatus.limitReached) {
       showSubscriptionPromptSheet(context, isSuperlike: false);
-    } else if (outcome.status == SwipeActionStatus.matched && outcome.matchedProfile != null) {
+    } else if (outcome.status == SwipeActionStatus.matched &&
+        outcome.matchedProfile != null) {
       showMatchCelebrationSheet(
         context,
         matchedName: outcome.matchedProfile!.name,
@@ -94,7 +98,8 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
     if (!mounted) return;
     if (outcome.status == SwipeActionStatus.limitReached) {
       showSubscriptionPromptSheet(context, isSuperlike: true);
-    } else if (outcome.status == SwipeActionStatus.matched && outcome.matchedProfile != null) {
+    } else if (outcome.status == SwipeActionStatus.matched &&
+        outcome.matchedProfile != null) {
       showMatchCelebrationSheet(
         context,
         matchedName: outcome.matchedProfile!.name,
@@ -117,7 +122,8 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
     if (!mounted) return;
     if (outcome.status == SwipeActionStatus.limitReached) {
       showSubscriptionPromptSheet(context, isSuperlike: true);
-    } else if (outcome.status == SwipeActionStatus.matched && outcome.matchedProfile != null) {
+    } else if (outcome.status == SwipeActionStatus.matched &&
+        outcome.matchedProfile != null) {
       showMatchCelebrationSheet(
         context,
         matchedName: outcome.matchedProfile!.name,
@@ -159,10 +165,15 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
         pageBuilder: (context, animation, secondaryAnimation) =>
             ProfileDetailScreen(profile: profile),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutQuint);
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutQuint,
+          );
           return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(curved),
+            position: Tween<Offset>(
+              begin: const Offset(0, 1),
+              end: Offset.zero,
+            ).animate(curved),
             child: child,
           );
         },
@@ -194,7 +205,9 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
             right: -glowSize * 0.28,
             child: AmbientGlow(
               size: glowSize,
-              color: AppColors.goldLight.withValues(alpha: isDark ? 0.08 : 0.24),
+              color: AppColors.goldLight.withValues(
+                alpha: isDark ? 0.08 : 0.24,
+              ),
             ),
           ),
           Positioned(
@@ -210,38 +223,38 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
           SafeArea(
             bottom: false,
             child: swipeAsync.when(
-          loading: () => _FetchingNearbyView(isDark: isDark),
-          error: (error, stackTrace) => _SwipeErrorView(
-            isDark: isDark,
-            onRetry: () => ref.read(swipeProvider.notifier).refreshDeck(),
-          ),
-          data: (state) {
-            _maybePlayEntrance();
-            _maybeCheckMatches();
-            return _SwipeDeckView(
-              isDark: isDark,
-              state: state,
-              filterIndex: _filterIndex,
-              onFilterSelect: (i) => setState(() => _filterIndex = i),
-              entranceFade: _entranceFade,
-              entranceSlide: _entranceSlide,
-              keyFor: _keyFor,
-              onOpenDetail: _openProfileDetail,
-              onSwiped: _handleSwiped,
-              onSuperlikeSwiped: _handleSuperlikeSwiped,
-              onSuperlikeBlocked: _handleSuperlikeBlocked,
-              onRewind: () => ref.read(swipeProvider.notifier).rewind(),
-              onReject: () => _handleRejectTap(state.deck),
-              onLike: () => _handleLikeTap(state.deck),
-              onSuperlikeTap: () => _handleSuperlikeTap(state.deck),
-              onReloadDeck: () {
-                _hasPlayedEntrance = false;
-                ref.read(swipeProvider.notifier).refreshDeck();
+              loading: () => _FetchingNearbyView(isDark: isDark),
+              error: (error, stackTrace) => _SwipeErrorView(
+                isDark: isDark,
+                onRetry: () => ref.read(swipeProvider.notifier).refreshDeck(),
+              ),
+              data: (state) {
+                _maybePlayEntrance();
+                _maybeCheckMatches();
+                return _SwipeDeckView(
+                  isDark: isDark,
+                  state: state,
+                  filterIndex: _filterIndex,
+                  onFilterSelect: (i) => setState(() => _filterIndex = i),
+                  entranceFade: _entranceFade,
+                  entranceSlide: _entranceSlide,
+                  keyFor: _keyFor,
+                  onOpenDetail: _openProfileDetail,
+                  onSwiped: _handleSwiped,
+                  onSuperlikeSwiped: _handleSuperlikeSwiped,
+                  onSuperlikeBlocked: _handleSuperlikeBlocked,
+                  onRewind: () => ref.read(swipeProvider.notifier).rewind(),
+                  onReject: () => _handleRejectTap(state.deck),
+                  onLike: () => _handleLikeTap(state.deck),
+                  onSuperlikeTap: () => _handleSuperlikeTap(state.deck),
+                  onReloadDeck: () {
+                    _hasPlayedEntrance = false;
+                    ref.read(swipeProvider.notifier).refreshDeck();
+                  },
+                  onBoost: () {},
+                );
               },
-              onBoost: () {},
-            );
-          },
-        ),
+            ),
           ),
         ],
       ),
@@ -357,7 +370,11 @@ class _SwipeErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wifi_off_rounded, size: 56, color: AppColors.textHint(isDark)),
+            Icon(
+              Icons.wifi_off_rounded,
+              size: 56,
+              color: AppColors.textHint(isDark),
+            ),
             AppSpacing.h16,
             AppText(
               title: AppStrings.swipeErrorTitle,
@@ -533,25 +550,29 @@ class _SwipeDeckView extends StatelessWidget {
                 child: deck.isEmpty
                     ? _EmptyDeck(isDark: isDark, onReset: onReloadDeck)
                     : Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    for (int i = (deck.length > 3 ? 3 : deck.length) - 1; i >= 0; i--)
-                      _StackedCard(
-                        index: i,
-                        child: SwipeCard(
-                          key: keyFor(deck[i].id),
-                          profile: deck[i],
-                          isDark: isDark,
-                          isTop: i == 0,
-                          canSuperlike: state.canSuperlike,
-                          onTapUp: () => onOpenDetail(deck[i]),
-                          onSwiped: (dir) => onSwiped(deck[i], dir),
-                          onSuperlike: () => onSuperlikeSwiped(deck[i]),
-                          onSuperlikeBlocked: onSuperlikeBlocked,
-                        ),
+                        alignment: Alignment.center,
+                        children: [
+                          for (
+                            int i = (deck.length > 3 ? 3 : deck.length) - 1;
+                            i >= 0;
+                            i--
+                          )
+                            _StackedCard(
+                              index: i,
+                              child: SwipeCard(
+                                key: keyFor(deck[i].id),
+                                profile: deck[i],
+                                isDark: isDark,
+                                isTop: i == 0,
+                                canSuperlike: state.canSuperlike,
+                                onTapUp: () => onOpenDetail(deck[i]),
+                                onSwiped: (dir) => onSwiped(deck[i], dir),
+                                onSuperlike: () => onSuperlikeSwiped(deck[i]),
+                                onSuperlikeBlocked: onSuperlikeBlocked,
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -611,8 +632,13 @@ class _EmptyDeck extends StatelessWidget {
             tween: Tween(begin: 0.7, end: 1.0),
             duration: const Duration(milliseconds: 500),
             curve: Curves.elasticOut,
-            builder: (context, value, child) => Transform.scale(scale: value, child: child),
-            child: Icon(Icons.favorite_border_rounded, size: 64, color: AppColors.textHint(isDark)),
+            builder: (context, value, child) =>
+                Transform.scale(scale: value, child: child),
+            child: Icon(
+              Icons.favorite_border_rounded,
+              size: 64,
+              color: AppColors.textHint(isDark),
+            ),
           ),
           AppSpacing.h16,
           AppText(
@@ -717,7 +743,9 @@ class _FilterPillState extends State<_FilterPill> {
     final border = isSelected
         ? AppColors.primary.withValues(alpha: isDark ? 0.55 : 0.35)
         : Colors.transparent;
-    final textColor = isSelected ? AppColors.primary : AppColors.textSecondary(isDark);
+    final textColor = isSelected
+        ? AppColors.primary
+        : AppColors.textSecondary(isDark);
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _scale = 0.94),
@@ -743,7 +771,9 @@ class _FilterPillState extends State<_FilterPill> {
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 220),
                 style: TextStyle(
-                  fontFamily: isSelected ? AppFonts.urbanistBold : AppFonts.urbanistSemiBold,
+                  fontFamily: isSelected
+                      ? AppFonts.urbanistBold
+                      : AppFonts.urbanistSemiBold,
                   fontSize: AppFontSize.sm,
                   color: textColor,
                 ),
@@ -759,7 +789,10 @@ class _FilterPillState extends State<_FilterPill> {
                   height: 18,
                   width: 18,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
                   child: AppText(
                     title: '${widget.badgeCount}',
                     fontFamily: AppFonts.urbanistBold,
@@ -775,7 +808,6 @@ class _FilterPillState extends State<_FilterPill> {
     );
   }
 }
-
 
 class _PageDots extends StatelessWidget {
   final int count;
@@ -793,7 +825,9 @@ class _PageDots extends StatelessWidget {
           height: 6,
           width: isActive ? 18 : 6,
           decoration: BoxDecoration(
-            color: isActive ? AppColors.primary : AppColors.violet.withValues(alpha: 0.35),
+            color: isActive
+                ? AppColors.primary
+                : AppColors.violet.withValues(alpha: 0.35),
             borderRadius: BorderRadius.circular(3),
           ),
         );
@@ -926,7 +960,8 @@ class _ActionButtonState extends State<_ActionButton> {
         tween: Tween(begin: 1, end: _scale),
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutBack,
-        builder: (context, value, child) => Transform.scale(scale: value, child: child),
+        builder: (context, value, child) =>
+            Transform.scale(scale: value, child: child),
         child: Opacity(
           opacity: widget.enabled ? 1 : 0.4,
           child: Container(
@@ -942,7 +977,11 @@ class _ActionButtonState extends State<_ActionButton> {
                     : AppColors.softShadow(opacity: 0.14, blur: 18),
               ],
             ),
-            child: Icon(widget.icon, size: widget.iconSize, color: widget.accent),
+            child: Icon(
+              widget.icon,
+              size: widget.iconSize,
+              color: widget.accent,
+            ),
           ),
         ),
       ),

@@ -62,7 +62,10 @@ class ProfileScreen extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ProfileErrorView(
                 isDark: isDark,
-                onRetry: () => ref.read(profileProvider.notifier).refresh(),
+                onRetry: () {
+                  ref.read(profileProvider.notifier).refresh();
+                  ref.read(plansProvider.notifier).refresh();
+                },
               ),
               data: (profile) =>
                   _ProfileBody(isDark: isDark, name: profile?.firstName ?? ''),
@@ -125,7 +128,10 @@ class _ProfileBody extends ConsumerWidget {
 
     return RefreshIndicator(
       color: AppColors.primary,
-      onRefresh: () => ref.read(profileProvider.notifier).refresh(),
+      onRefresh: () => Future.wait([
+        ref.read(profileProvider.notifier).refresh(),
+        ref.read(plansProvider.notifier).refresh(),
+      ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
@@ -317,10 +323,10 @@ class _ProfileBody extends ConsumerWidget {
         _CompletionBar(isDark: isDark, percent: percent),
         AppSpacing.h8,
         AppText(
-         title:  'Complete your profile to be seen by more people!',
-            fontFamily: AppFonts.urbanistReg,
-            fontSize: AppFontSize.sm,
-            color: AppColors.textSecondary(isDark),
+          title: 'Complete your profile to be seen by more people!',
+          fontFamily: AppFonts.urbanistReg,
+          fontSize: AppFontSize.sm,
+          color: AppColors.textSecondary(isDark),
         ),
         AppSpacing.h20,
         _ChecklistTile(
@@ -356,40 +362,6 @@ class _ProfileBody extends ConsumerWidget {
           ),
         ),
         AppSpacing.h24,
-        // Row(
-        //   children: [
-        //     Expanded(
-        //       child: _StatCard(
-        //         isDark: isDark,
-        //         icon: Icons.star_rounded,
-        //         iconColor: AppColors.superLike,
-        //         title: '0 Super Likes',
-        //         subtitle: 'Get more',
-        //       ),
-        //     ),
-        //     AppSpacing.w12,
-        //     Expanded(
-        //       child: _StatCard(
-        //         isDark: isDark,
-        //         icon: Icons.bolt_rounded,
-        //         iconColor: AppColors.primary,
-        //         title: 'My Boosts',
-        //         subtitle: 'Get more',
-        //       ),
-        //     ),
-        //     AppSpacing.w12,
-        //     Expanded(
-        //       child: _StatCard(
-        //         isDark: isDark,
-        //         icon: Icons.favorite_rounded,
-        //         iconColor: AppColors.nope,
-        //         title: 'Subscriptions',
-        //         subtitle: null,
-        //       ),
-        //     ),
-        //   ],
-        // ),
-        // AppSpacing.h24,
         const _PlansCarousel(),
       ],
       ),
@@ -603,16 +575,20 @@ class _ChecklistTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppText(title: title,
-                          fontFamily: AppFonts.urbanistSemiBold,
-                          fontSize: AppFontSize.md,
-                          color: AppColors.textPrimary(isDark)),
+                  AppText(
+                    title: title,
+                    fontFamily: AppFonts.urbanistSemiBold,
+                    fontSize: AppFontSize.md,
+                    color: AppColors.textPrimary(isDark),
+                  ),
                   AppSpacing.h4,
-                  AppText(title: subtitle,
-                          fontFamily: AppFonts.urbanistReg,
-                          fontSize: AppFontSize.xs,
-                          height: 1.3,
-                          color: AppColors.textSecondary(isDark)),
+                  AppText(
+                    title: subtitle,
+                    fontFamily: AppFonts.urbanistReg,
+                    fontSize: AppFontSize.xs,
+                    height: 1.3,
+                    color: AppColors.textSecondary(isDark),
+                  ),
                 ],
               ),
             ),
@@ -671,8 +647,20 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
       ),
       data: (plans) {
         if (plans.isEmpty) return const SizedBox.shrink();
+        if (plans.length == 1) {
+          final plan = plans.first;
+          final isActive = activeSub != null && activeSub.planId == plan.planId;
+          return _PlanBannerCard(
+            plan: plan,
+            isActive: isActive,
+            fullWidth: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => PlanDetailScreen(plan: plan)),
+            ),
+          );
+        }
         return SizedBox(
-          height: context.screenHeight * 0.18,
+          height: 214,
           child: PageView.builder(
             controller: _controller,
             itemCount: plans.length,
@@ -694,148 +682,200 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
   }
 }
 
-class _PlanBannerCard extends StatelessWidget {
+class _PlanBannerCard extends ConsumerWidget {
   final Plan plan;
   final bool isActive;
+  final bool fullWidth;
   final VoidCallback onTap;
-  const _PlanBannerCard({required this.plan, required this.isActive, required this.onTap});
+  const _PlanBannerCard({
+    required this.plan,
+    required this.isActive,
+    this.fullWidth = false,
+    required this.onTap,
+  });
 
-  LinearGradient get _gradient {
-    switch (plan.planName.toLowerCase()) {
+  Color _accentFor(String name) {
+    switch (name.toLowerCase()) {
       case 'gold':
-        return AppColors.goldGradient;
+        return AppColors.gold;
       case 'platinum plus':
       case 'platinum':
-        return const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF3A3A42), Color(0xFF15151A)],
-        );
-      default: // Silver / anything else
-        return const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFD7DBE0), Color(0xFF9298A1)],
-        );
+        return AppColors.violetLight;
+      default:
+        return AppColors.primary;
     }
   }
 
-  Color get _textColor {
-    final name = plan.planName.toLowerCase();
-    return (name == 'platinum plus' || name == 'platinum') ? Colors.white : AppColors.plum;
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final textColor = _textColor;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = ref.watch(isDarkModeProvider);
+    final accent = _accentFor(plan.planName);
+    final cardColor = isDark
+        ? const Color(0xFF17171B)
+        : AppColors.card(false);
+    final borderColor = isActive
+        ? accent
+        : isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : AppColors.border(false).withValues(alpha: 0.65);
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5),
+        margin: EdgeInsets.symmetric(horizontal: fullWidth ? 0 : 5),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: _gradient,
+          color: cardColor,
           borderRadius: AppRadius.card,
-          border: isActive ? Border.all(color: Colors.white, width: 1.6) : null,
-          boxShadow: [AppColors.softShadow(opacity: 0.18, blur: 18)],
+          border: Border.all(
+            color: borderColor,
+            width: isActive ? 1.5 : 1,
+          ),
+          boxShadow: [
+            AppColors.softShadow(opacity: isDark ? 0.30 : 0.06, blur: 16),
+          ],
         ),
-        child: Stack(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Row(
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.workspace_premium_rounded, color: textColor, size: 20),
-                    AppSpacing.w10,
-                    Expanded(
-                      child: AppText(
-                        title: plan.planName.toUpperCase(),
+                Container(
+                  height: 36,
+                  width: 36,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                    borderRadius: AppRadius.md,
+                  ),
+                  child: Icon(
+                    Icons.workspace_premium_rounded,
+                    color: accent,
+                    size: 20,
+                  ),
+                ),
+                AppSpacing.w12,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        title: plan.planName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        fontFamily: AppFonts.urbanistExtraBold,
-                        fontSize: AppFontSize.md,
-                        color: textColor,
-                        letterSpacing: 0.5,
+                        fontFamily: AppFonts.frauncesSemiBold,
+                        fontSize: AppFontSize.xl,
+                        color: AppColors.textPrimary(isDark),
                       ),
-                    ),
-                    if (!isActive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration:
-                        BoxDecoration(color: Colors.white, borderRadius: AppRadius.circular),
-                        child: AppText(
-                          title: 'From \u20b9${plan.startingPrice}',
-                          fontFamily: AppFonts.urbanistBold,
-                          fontSize: AppFontSize.xs,
-                          color: AppColors.plum,
-                        ),
-                      ),
-                  ],
-                ),
-                AppText(
-                  title: plan.description.isNotEmpty
-                      ? plan.description
-                      : '${plan.features.length} premium features included',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  fontFamily: AppFonts.urbanistMed,
-                  fontSize: AppFontSize.sm,
-                  color: textColor.withValues(alpha: 0.85),
-                  height: 1.3,
-                ),
-                Row(
-                  children: [
-                    AppText(
-                      title: '${plan.features.length} features',
-                      fontFamily: AppFonts.urbanistSemiBold,
-                      fontSize: AppFontSize.xs,
-                      color: textColor.withValues(alpha: 0.7),
-                    ),
-                    const Spacer(),
-                    AppText(
-                      title: isActive ? 'Manage Plan' : 'View Plan',
-                      fontFamily: AppFonts.urbanistBold,
-                      fontSize: AppFontSize.xs,
-                      color: textColor,
-                    ),
-                    AppSpacing.w4,
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: textColor),
-                  ],
-                ),
-              ],
-            ),
-            if (isActive)
-              Positioned(
-                top: 2,
-                right: 1,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [AppColors.softShadow(opacity: 0.2, blur: 10)],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_rounded, size: 12, color: AppColors.primary),
-                      const SizedBox(width: 3),
-                      Text(
-                        'ACTIVE',
-                        style: TextStyle(
-                          fontFamily: AppFonts.urbanistExtraBold,
-                          fontSize: 9,
-                          letterSpacing: 0.4,
-                          color: AppColors.primary,
-                        ),
+                      AppText(
+                        title: '${plan.features.length} premium benefits',
+                        fontFamily: AppFonts.urbanistMed,
+                        fontSize: AppFontSize.xs,
+                        color: AppColors.textSecondary(isDark),
                       ),
                     ],
                   ),
                 ),
+                if (isActive)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.14),
+                      borderRadius: AppRadius.circular,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check_circle_rounded, size: 13, color: accent),
+                        const SizedBox(width: 4),
+                        Text(
+                          'ACTIVE',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: 10,
+                            letterSpacing: 0.5,
+                            color: accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                      borderRadius: AppRadius.circular,
+                    ),
+                    child: AppText(
+                      title: 'From \u20b9${plan.startingPrice}',
+                      fontFamily: AppFonts.urbanistBold,
+                      fontSize: AppFontSize.xs,
+                      color: accent,
+                    ),
+                  ),
+              ],
+            ),
+            if (plan.description.isNotEmpty) ...[
+              AppSpacing.h12,
+              AppText(
+                title: plan.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                fontFamily: AppFonts.urbanistReg,
+                fontSize: AppFontSize.sm,
+                color: AppColors.textSecondary(isDark),
+                height: 1.4,
               ),
+            ],
+            if (plan.durations.isNotEmpty) ...[
+              AppSpacing.h14,
+              Text(
+                plan.durations
+                    .take(3)
+                    .map((d) => '${d.label} \u20b9${d.price}')
+                    .join('  \u00b7  '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppFonts.urbanistSemiBold,
+                  fontSize: AppFontSize.sm,
+                  color: AppColors.textPrimary(isDark),
+                ),
+              ),
+            ],
+            AppSpacing.h14,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
+                color: isActive
+                    ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
+                    : accent,
+                borderRadius: AppRadius.lg,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    isActive
+                        ? 'Manage Plan'
+                        : 'Get ${plan.planName} · From \u20b9${plan.startingPrice}',
+                    style: TextStyle(
+                      fontFamily: AppFonts.urbanistBold,
+                      fontSize: AppFontSize.sm,
+                      color: isActive ? accent : Colors.white,
+                    ),
+                  ),
+                  AppSpacing.w6,
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: isActive ? accent : Colors.white,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
