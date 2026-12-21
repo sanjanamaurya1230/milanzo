@@ -1,4 +1,5 @@
 import 'package:date_your_love/core/storage/local_storage.dart';
+import 'package:date_your_love/featured/auth/provider/auth_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
 import 'package:date_your_love/featured/chat/provider/current_chat_room_provider.dart';
@@ -6,6 +7,7 @@ import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
 import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
+import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
 import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
 import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
@@ -14,6 +16,9 @@ import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 
 void invalidateUserScopedProviders(dynamic ref) {
   ref.read(currentOpenChatRoomIdProvider.notifier).state = null;
+  ref.invalidate(sendOtpProvider);
+  ref.invalidate(verifyOtpProvider);
+  ref.invalidate(activeSubscriptionProvider);
   ref.invalidate(profileProvider);
   ref.invalidate(likesProvider);
   ref.invalidate(swipeProvider);

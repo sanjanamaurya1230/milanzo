@@ -194,6 +194,14 @@ class NotificationService {
     }
   }
 
+  Future<void> deleteToken() async {
+    try {
+      await _messaging.deleteToken();
+    } catch (e) {
+      debugPrint('Failed to delete FCM token: $e');
+    }
+  }
+
   Future<void> dispose() async {
     await onNotificationTap.close();
     await onForegroundMessage.close();
@@ -227,6 +235,7 @@ class FcmTokenNotifier extends AsyncNotifier<String?> {
   }
 
   Future<void> clear() async {
+    await ref.read(notificationServiceProvider).deleteToken();
     state = const AsyncData(null);
   }
 }

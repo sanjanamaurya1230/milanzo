@@ -16,6 +16,9 @@ import 'package:date_your_love/featured/profile/provider/edit_profile_provider.d
 import 'package:date_your_love/featured/profile/provider/policy_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/profile/screen/policy_detail_screen.dart';
+import 'package:date_your_love/local_database/boxes/cache_box.dart';
+import 'package:date_your_love/local_database/boxes/user_box.dart';
+import 'package:date_your_love/services/notification_service.dart';
 import 'package:date_your_love/services/service_locator.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
@@ -605,15 +608,17 @@ class _LogoutButton extends ConsumerWidget {
             TextButton(
               onPressed: () async {
                 Navigator.pop(dialogContext);
+                ref.read(socketServiceProvider).disconnect();
+                ref.read(onlineUsersSocketServiceProvider).disconnect();
+                await ref.read(fcmTokenProvider.notifier).clear();
                 await ref
                     .read(activeSubscriptionProvider.notifier)
-                    .clear(); // NEW
+                    .clear();
                 sl<ApiClient>().clearAuthToken();
                 await SeenMatchesStorage.clearUserSession();
                 await LocalStorage.clear();
-                sl<ApiClient>().clearAuthToken();
-                ref.read(socketServiceProvider).disconnect();
-                ref.read(onlineUsersSocketServiceProvider).disconnect();
+                await UserBox.logout();
+                await CacheBox.clearCache();
                 invalidateUserScopedProviders(ref);
 
                 if (context.mounted) {
