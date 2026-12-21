@@ -1,15 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Milanzo brand palette (white-label ready).
-///
-/// Brand pink: #C61C5D, with SUBTLE gradients (two close shades), so buttons,
-/// icons, cards and text stay clearly visible on top.
-///
-/// Light mode: white / blush base + the brand pink.
-/// Dark mode : PURE BLACK / neutral greys; wherever pink appears it is the
-///             SAME brand pink as light mode.
-///
-/// All names are unchanged, so no other file needs edits.
 class AppColors {
   AppColors._();
 
