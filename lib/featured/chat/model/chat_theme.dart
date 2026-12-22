@@ -1,4 +1,3 @@
-import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,10 +47,16 @@ class ChatThemes {
       id: 'classic',
       name: 'Default',
       icon: Icons.chat_bubble_outline_rounded,
-      surfaceColor: (d) => AppColors.surface(d),
-      bgColors: (d) =>
-          d ? AppColors.duskGradient.colors : AppColors.splashGradient.colors,
-      swatchColor: (d) => AppColors.primary,
+      surfaceColor: (d) =>
+          d ? const Color(0xFF1A1015) : const Color(0xFFFFF5F8),
+      bgColors: (d) => d
+          ? [const Color(0xFF1B0E14), const Color(0xFF0E080B)]
+          : [
+              const Color(0xFFFFF5F8),
+              const Color(0xFFFFE9F1),
+              const Color(0xFFFFF9FB),
+            ],
+      swatchColor: (d) => const Color(0xFFF25C90),
     ),
     ChatThemeOption(
       id: 'blush',

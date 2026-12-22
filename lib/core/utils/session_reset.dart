@@ -12,13 +12,16 @@ import 'package:date_your_love/featured/profile/provider/edit_profile_provider.d
 import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
+import 'package:date_your_love/featured/swipe/provider/banner_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 
-void invalidateUserScopedProviders(dynamic ref) {
+void invalidateUserScopedProviders(dynamic ref, {bool includeAuth = true}) {
   ref.read(currentOpenChatRoomIdProvider.notifier).state = null;
-  ref.invalidate(sendOtpProvider);
-  ref.invalidate(verifyOtpProvider);
+  if (includeAuth) {
+    ref.invalidate(sendOtpProvider);
+    ref.invalidate(verifyOtpProvider);
+  }
   ref.invalidate(activeSubscriptionProvider);
   ref.invalidate(locationSyncProvider);
   ref.invalidate(profileProvider);
@@ -26,6 +29,7 @@ void invalidateUserScopedProviders(dynamic ref) {
   ref.invalidate(swipeProvider);
   ref.invalidate(editProfileProvider);
   ref.invalidate(matchesProvider);
+  ref.invalidate(activeBannerProvider);
   ref.invalidate(plansProvider);
   ref.invalidate(chatRoomsProvider);
   ref.invalidate(presenceProvider);

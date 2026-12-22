@@ -312,30 +312,48 @@ class SwipeCardState extends ConsumerState<SwipeCard>
                   left: 14,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 11,
+                      vertical: 5.5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
+                      color: const Color(0xFF072615).withValues(alpha: 0.80),
                       borderRadius: AppRadius.circular,
                       border: Border.all(
-                        color: const Color(0xFF22C55E).withValues(alpha: 0.7),
+                        color: const Color(0xFF4ADE80).withValues(alpha: 0.85),
+                        width: 1.1,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF22C55E).withValues(alpha: 0.35),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.circle,
-                          size: 8,
-                          color: Color(0xFF22C55E),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF4ADE80),
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF4ADE80)
+                                    .withValues(alpha: 0.8),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
                         ),
                         AppSpacing.w6,
-                        AppText(
+                        const AppText(
                           title: 'Online',
                           fontFamily: AppFonts.urbanistBold,
-                          fontSize: 11,
-                          color: Colors.white,
+                          fontSize: 11.5,
+                          color: Color(0xFF4ADE80),
                         ),
                       ],
                     ),
@@ -596,9 +614,9 @@ class _ActiveDot extends StatelessWidget {
         const Text(
           'Active now',
           style: TextStyle(
-            fontFamily: AppFonts.urbanistSemiBold,
-            fontSize: 11,
-            color: Colors.white,
+            fontFamily: AppFonts.urbanistBold,
+            fontSize: 11.5,
+            color: Color(0xFF4ADE80),
           ),
         ),
       ],

@@ -12,7 +12,7 @@ class AppStrings {
   static const String loginSubtitle =
       'Enter your mobile number — we\'ll send you a one-time code to get started.';
   static const String mobileNumberLabel = 'Mobile Number';
-  static const String mobileNumberHint = '98765 43210';
+  static const String mobileNumberHint = '9978******';
   static const String countryFlag = '🇮🇳';
   static const String defaultCountryCode = '+91';
   static const String termsPrefix = 'By continuing, you agree to our ';

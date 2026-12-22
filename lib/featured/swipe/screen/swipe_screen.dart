@@ -5,6 +5,8 @@ import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/explore/screen/explore_screen.dart';
+import 'package:date_your_love/featured/swipe/model/banner_model.dart';
+import 'package:date_your_love/featured/swipe/provider/banner_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/match_sheet.dart';
@@ -175,6 +177,7 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
   Widget build(BuildContext context) {
     final isDark = ref.watch(isDarkModeProvider);
     final swipeAsync = ref.watch(swipeProvider);
+    final activeBanner = ref.watch(activeBannerProvider).value;
     final w = context.screenWidth;
     final glowSize = w * 0.65;
 
@@ -223,6 +226,12 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
                 return _SwipeDeckView(
                   isDark: isDark,
                   state: state,
+                  activeBanner: activeBanner,
+                  onDismissBanner: activeBanner == null
+                      ? null
+                      : () => ref
+                          .read(activeBannerProvider.notifier)
+                          .dismiss(),
                   filterIndex: _filterIndex,
                   onFilterSelect: (i) => setState(() => _filterIndex = i),
                   entranceFade: _entranceFade,
@@ -398,6 +407,8 @@ class _SwipeErrorView extends StatelessWidget {
 class _SwipeDeckView extends StatelessWidget {
   final bool isDark;
   final SwipeState state;
+  final PromoBanner? activeBanner;
+  final VoidCallback? onDismissBanner;
   final int filterIndex;
   final ValueChanged<int> onFilterSelect;
   final Animation<double> entranceFade;
@@ -417,6 +428,8 @@ class _SwipeDeckView extends StatelessWidget {
   const _SwipeDeckView({
     required this.isDark,
     required this.state,
+    this.activeBanner,
+    this.onDismissBanner,
     required this.filterIndex,
     required this.onFilterSelect,
     required this.entranceFade,
@@ -442,6 +455,16 @@ class _SwipeDeckView extends StatelessWidget {
 
     return Column(
       children: [
+        if (activeBanner != null)
+          _PromoBannerCard(
+            banner: activeBanner!,
+            onTap: () => showSubscriptionPromptSheet(
+              context,
+              isSuperlike: false,
+              fromHome: true,
+            ),
+            onDismiss: onDismissBanner,
+          ),
         Padding(
           padding: EdgeInsets.fromLTRB(w * 0.045, 6, w * 0.045, 4),
           child: Row(
@@ -853,46 +876,52 @@ class _ActionBar extends StatelessWidget {
       children: [
         _ActionButton(
           icon: Icons.replay_rounded,
-          accent: AppColors.textSecondary(isDark),
+          accent: const Color(0xFF38BDF8),
           isDark: isDark,
           size: 44,
-          iconSize: 18,
+          iconSize: 22,
           enabled: hasHistory,
           onTap: onRewind,
         ),
         _ActionButton(
           icon: Icons.close_rounded,
-          accent: AppColors.nope,
+          accent: AppColors.primary,
           isDark: isDark,
           size: 56,
-          iconSize: 28,
+          iconSize: 32,
           enabled: hasCards,
           onTap: onReject,
         ),
         _ActionButton(
           icon: Icons.star_rounded,
-          accent: AppColors.superLike,
+          accent: const Color(0xFFFFC400),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFE57F), Color(0xFFFFAB00)],
+          ),
           isDark: isDark,
           size: 62,
-          iconSize: 30,
+          iconSize: 45,
           enabled: hasCards,
           onTap: onSuperlike,
         ),
         _ActionButton(
           icon: Icons.favorite_rounded,
           accent: AppColors.primary,
+          gradient: AppColors.primaryGradient,
           isDark: isDark,
           size: 56,
-          iconSize: 26,
+          iconSize: 31,
           enabled: hasCards,
           onTap: onLike,
         ),
         _ActionButton(
           icon: Icons.send_rounded,
-          accent: AppColors.violetLight,
+          accent: const Color(0xFFC06BFF),
           isDark: isDark,
           size: 44,
-          iconSize: 18,
+          iconSize: 22,
           enabled: hasCards,
           onTap: onBoost,
         ),
@@ -904,6 +933,7 @@ class _ActionBar extends StatelessWidget {
 class _ActionButton extends StatefulWidget {
   final IconData icon;
   final Color accent;
+  final Gradient? gradient;
   final bool isDark;
   final double size;
   final double iconSize;
@@ -913,6 +943,7 @@ class _ActionButton extends StatefulWidget {
   const _ActionButton({
     required this.icon,
     required this.accent,
+    this.gradient,
     required this.isDark,
     required this.size,
     required this.iconSize,
@@ -966,11 +997,160 @@ class _ActionButtonState extends State<_ActionButton> {
                     : AppColors.softShadow(opacity: 0.14, blur: 18),
               ],
             ),
-            child: Icon(
-              widget.icon,
-              size: widget.iconSize,
-              color: widget.accent,
+            child: widget.gradient != null
+                ? ShaderMask(
+                    shaderCallback: (bounds) =>
+                        widget.gradient!.createShader(bounds),
+                    child: Icon(
+                      widget.icon,
+                      size: widget.iconSize,
+                      color: Colors.white,
+                    ),
+                  )
+                : Icon(
+                    widget.icon,
+                    size: widget.iconSize,
+                    color: widget.accent,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PromoBannerCard extends StatelessWidget {
+  final PromoBanner banner;
+  final VoidCallback onTap;
+  final VoidCallback? onDismiss;
+
+  const _PromoBannerCard({
+    required this.banner,
+    required this.onTap,
+    this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.screenWidth;
+    final iconUrl = banner.displayIconUrl;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(w * 0.045, 6, w * 0.045, 6),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF4F3B0D),
+                Color(0xFF352608),
+                Color(0xFF1F1604),
+              ],
             ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFFF3C65F).withValues(alpha: 0.72),
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFB38218).withValues(alpha: 0.24),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD54F).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFFFFD54F).withValues(alpha: 0.28),
+                    width: 0.8,
+                  ),
+                ),
+                child: iconUrl != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Image.network(
+                          iconUrl,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Color(0xFFFFD54F),
+                            size: 26,
+                          ),
+                        ),
+                      )
+                    : const Icon(
+                        Icons.workspace_premium_rounded,
+                        color: Color(0xFFFFD54F),
+                        size: 26,
+                      ),
+              ),
+              AppSpacing.w12,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      banner.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: AppFonts.urbanistBold,
+                        fontSize: 15,
+                        letterSpacing: 0.15,
+                        color: Color(0xFFFFE074),
+                        height: 1.2,
+                      ),
+                    ),
+                    if (banner.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        banner.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppFonts.urbanistMed,
+                          fontSize: 12.5,
+                          color: Colors.white.withValues(alpha: 0.90),
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              AppSpacing.w8,
+              GestureDetector(
+                onTap: onDismiss,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

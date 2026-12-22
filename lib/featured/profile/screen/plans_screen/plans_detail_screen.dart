@@ -6,22 +6,10 @@ import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/featured/profile/model/plans_model.dart';
 import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
 import 'package:date_your_love/featured/profile/provider/subscription_provider.dart';
-import 'package:date_your_love/shared/buttons/app_button.dart';
+import 'package:date_your_love/featured/profile/screen/plans_screen/plan_tier_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-
-Color _planAccent(String planName) {
-  switch (planName.toLowerCase()) {
-    case 'gold':
-      return AppColors.gold;
-    case 'platinum plus':
-    case 'platinum':
-      return AppColors.violetLight;
-    default:
-      return AppColors.primary;
-  }
-}
 
 class PlanDetailScreen extends ConsumerStatefulWidget {
   final Plan plan;
@@ -62,29 +50,18 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
     final subscribeState = ref.watch(subscriptionProvider);
     final activeSubAsync = ref.watch(activeSubscriptionProvider);
     final plan = widget.plan;
-    final accent = _planAccent(plan.planName);
+    final tier = PlanTierStyle.fromName(plan.planName, isDark: isDark);
+    final accent = tier.accent;
     final durations = plan.durations;
-    final safeIndex = durations.isEmpty
-        ? 0
-        : _selectedIndex.clamp(0, durations.length - 1);
+    final safeIndex =
+        durations.isEmpty ? 0 : _selectedIndex.clamp(0, durations.length - 1);
     final selectedDuration = durations.isNotEmpty ? durations[safeIndex] : null;
 
     final activeSub = activeSubAsync.value;
-    final isThisPlanActive = activeSub != null && activeSub.planId == plan.planId;
+    final isThisPlanActive =
+        activeSub != null && activeSub.planId == plan.planId;
     final isThisDurationActive =
         isThisPlanActive && activeSub.durationId == selectedDuration?.id;
-
-    final baseDailyRate = durations.isEmpty
-        ? 0.0
-        : durations
-            .map((d) => d.perDayPrice)
-            .reduce((a, b) => a > b ? a : b);
-
-    final maxDays = durations.isEmpty
-        ? 0
-        : durations
-            .map((d) => d.durationDays)
-            .reduce((a, b) => a > b ? a : b);
 
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
@@ -93,7 +70,6 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
           children: [
             _Header(
               planName: plan.planName,
-              accent: accent,
               isDark: isDark,
               onClose: () => Navigator.of(context).pop(),
             ),
@@ -106,7 +82,6 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                     if (activeSub != null) ...[
                       _ActivePlanBanner(
                         isDark: isDark,
-                        accent: accent,
                         planName: activeSub.planName,
                         durationLabel: activeSub.durationLabel,
                         expiresAt: activeSub.expiresAt,
@@ -117,7 +92,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                     _PlanIntroHeader(
                       plan: plan,
                       selectedDuration: selectedDuration,
-                      accent: accent,
+                      tier: tier,
                       isDark: isDark,
                     ),
                     AppSpacing.h20,
@@ -165,22 +140,11 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                             Expanded(
                               child: _DurationCard(
                                 duration: durations[i],
-                                accent: accent,
+                                tier: tier,
                                 isDark: isDark,
                                 selected: i == safeIndex,
-                                badgeText: _badgeForDuration(
-                                  durations[i],
-                                  index: i,
-                                  total: durations.length,
-                                  maxDays: maxDays,
-                                  baseDailyRate: baseDailyRate,
-                                  isActive: isThisPlanActive &&
-                                      activeSub.durationId == durations[i].id,
-                                ),
                                 isActive: isThisPlanActive &&
                                     activeSub.durationId == durations[i].id,
-                                savingsPercent:
-                                    durations[i].savingsPercent(baseDailyRate),
                                 onTap: () => _selectIndex(i),
                               ),
                             ),
@@ -189,7 +153,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                       )
                     else
                       SizedBox(
-                        height: 174,
+                        height: 152,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: durations.length,
@@ -202,20 +166,10 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                               width: 132,
                               child: _DurationCard(
                                 duration: duration,
-                                accent: accent,
+                                tier: tier,
                                 isDark: isDark,
                                 selected: i == safeIndex,
-                                badgeText: _badgeForDuration(
-                                  duration,
-                                  index: i,
-                                  total: durations.length,
-                                  maxDays: maxDays,
-                                  baseDailyRate: baseDailyRate,
-                                  isActive: isActiveCard,
-                                ),
                                 isActive: isActiveCard,
-                                savingsPercent:
-                                    duration.savingsPercent(baseDailyRate),
                                 onTap: () => _selectIndex(i),
                               ),
                             );
@@ -226,7 +180,7 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
                     _FeaturesCard(
                       planName: plan.planName,
                       features: plan.features,
-                      accent: accent,
+                      tier: tier,
                       isDark: isDark,
                     ),
                   ],
@@ -235,14 +189,14 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
             ),
             _BottomCta(
               isDark: isDark,
-              accent: accent,
+              tier: tier,
               isLoading: subscribeState.isBusy,
               isCurrentActiveDuration: isThisDurationActive,
               label: isThisDurationActive
                   ? 'Currently Active'
                   : selectedDuration == null
                       ? 'Continue'
-                      : 'Continue · \u20b9${selectedDuration.price}',
+                      : 'Subscribe · \u20b9${selectedDuration.price}',
               onTap: (selectedDuration == null ||
                       subscribeState.isBusy ||
                       isThisDurationActive)
@@ -254,140 +208,168 @@ class _PlanDetailScreenState extends ConsumerState<PlanDetailScreen> {
       ),
     );
   }
-
-  String? _badgeForDuration(
-    PlanDuration duration, {
-    required int index,
-    required int total,
-    required int maxDays,
-    required double baseDailyRate,
-    required bool isActive,
-  }) {
-    if (isActive) return 'ACTIVE';
-    if (total > 1 &&
-        duration.durationDays == maxDays &&
-        duration.savingsPercent(baseDailyRate) > 0) {
-      return 'BEST VALUE';
-    }
-    if (total >= 3 && index == 1) return 'POPULAR';
-    return null;
-  }
 }
 
 class _PlanIntroHeader extends StatelessWidget {
   final Plan plan;
   final PlanDuration? selectedDuration;
-  final Color accent;
+  final PlanTierStyle tier;
   final bool isDark;
 
   const _PlanIntroHeader({
     required this.plan,
     required this.selectedDuration,
-    required this.accent,
+    required this.tier,
     required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-            borderRadius: AppRadius.circular,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.workspace_premium_rounded, size: 14, color: accent),
-              const SizedBox(width: 5),
-              Text(
-                plan.planName.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: AppFonts.urbanistBold,
-                  fontSize: 11,
-                  letterSpacing: 0.8,
-                  color: accent,
-                ),
-              ),
-            ],
-          ),
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: tier.cardGradient,
         ),
-        AppSpacing.h12,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: const Color(0xFFFFD66B).withValues(alpha: isDark ? 0.28 : 0.42),
+          width: 0.9,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFFFB300)
+                .withValues(alpha: isDark ? 0.18 : 0.20),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Stack(
           children: [
-            Expanded(
-              child: Text(
-                plan.description.isNotEmpty
-                    ? plan.description
-                    : 'Unlock everything ${plan.planName} has to offer.',
-                style: TextStyle(
-                  fontFamily: AppFonts.frauncesSemiBold,
-                  fontSize: AppFontSize.xxl,
-                  color: AppColors.textPrimary(isDark),
-                  height: 1.28,
+            Positioned(
+              right: -12,
+              bottom: -14,
+              child: Transform.rotate(
+                angle: -0.22,
+                child: Icon(
+                  tier.icon,
+                  size: 132,
+                  color: Colors.white.withValues(alpha: 0.06),
                 ),
               ),
             ),
-            if (selectedDuration != null) ...[
-              AppSpacing.w12,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    selectedDuration!.label,
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistSemiBold,
-                      fontSize: AppFontSize.xs,
-                      color: AppColors.textSecondary(isDark),
-                    ),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '\u20b9',
-                          style: TextStyle(
-                            fontFamily: AppFonts.urbanistBold,
-                            fontSize: AppFontSize.lg,
-                            color: accent,
+                  Row(
+                    children: [
+                      ShaderMask(
+                        shaderCallback: (bounds) => LinearGradient(
+                          colors: tier.titleGradient,
+                        ).createShader(bounds),
+                        child: Icon(tier.icon, size: 22, color: Colors.white),
+                      ),
+                      AppSpacing.w8,
+                      ShaderMask(
+                        shaderCallback: (bounds) => LinearGradient(
+                          colors: tier.titleGradient,
+                        ).createShader(bounds),
+                        child: Text(
+                          plan.planName.toUpperCase(),
+                          style: const TextStyle(
+                            fontFamily: AppFonts.urbanistExtraBold,
+                            fontSize: 13,
+                            letterSpacing: 1.0,
+                            color: Colors.white,
                           ),
                         ),
-                        TextSpan(
-                          text: '${selectedDuration!.price}',
+                      ),
+                    ],
+                  ),
+                  AppSpacing.h12,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          plan.description.isNotEmpty
+                              ? plan.description
+                              : 'Unlock everything ${plan.planName} has to offer.',
                           style: TextStyle(
-                            fontFamily: AppFonts.urbanistExtraBold,
-                            fontSize: 32,
-                            color: AppColors.textPrimary(isDark),
-                            height: 1.05,
+                            fontFamily: AppFonts.frauncesSemiBold,
+                            fontSize: AppFontSize.xl,
+                            color: Colors.white.withValues(alpha: 0.94),
+                            height: 1.3,
                           ),
+                        ),
+                      ),
+                      if (selectedDuration != null) ...[
+                        AppSpacing.w12,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              selectedDuration!.label,
+                              style: TextStyle(
+                                fontFamily: AppFonts.urbanistSemiBold,
+                                fontSize: AppFontSize.xs,
+                                color: Colors.white.withValues(alpha: 0.78),
+                              ),
+                            ),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  const TextSpan(
+                                    text: '\u20b9',
+                                    style: TextStyle(
+                                      fontFamily: AppFonts.urbanistBold,
+                                      fontSize: AppFontSize.lg,
+                                      color: Color(0xFFFFD66B),
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text: '${selectedDuration!.price}',
+                                    style: const TextStyle(
+                                      fontFamily: AppFonts.urbanistExtraBold,
+                                      fontSize: 30,
+                                      color: Colors.white,
+                                      height: 1.05,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
 
 class _ActivePlanBanner extends StatelessWidget {
   final bool isDark;
-  final Color accent;
   final String planName;
   final String durationLabel;
   final DateTime expiresAt;
   final bool isCurrentPlan;
+
   const _ActivePlanBanner({
     required this.isDark,
-    required this.accent,
     required this.planName,
     required this.durationLabel,
     required this.expiresAt,
@@ -401,13 +383,19 @@ class _ActivePlanBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+        color: const Color(0xFF00C853).withValues(alpha: isDark ? 0.14 : 0.10),
         borderRadius: AppRadius.card,
-        border: Border.all(color: accent.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: const Color(0xFF00C853).withValues(alpha: 0.45),
+        ),
       ),
       child: Row(
         children: [
-          Icon(Icons.workspace_premium_rounded, color: accent, size: 20),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: Color(0xFF00E676),
+            size: 20,
+          ),
           AppSpacing.w10,
           Expanded(
             child: Text(
@@ -430,12 +418,11 @@ class _ActivePlanBanner extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final String planName;
-  final Color accent;
   final bool isDark;
   final VoidCallback onClose;
+
   const _Header({
     required this.planName,
-    required this.accent,
     required this.isDark,
     required this.onClose,
   });
@@ -485,59 +472,51 @@ class _Header extends StatelessWidget {
 
 class _DurationCard extends StatelessWidget {
   final PlanDuration duration;
-  final Color accent;
+  final PlanTierStyle tier;
   final bool isDark;
   final bool selected;
-  final String? badgeText;
   final bool isActive;
-  final int savingsPercent;
   final VoidCallback onTap;
 
   const _DurationCard({
     required this.duration,
-    required this.accent,
+    required this.tier,
     required this.isDark,
     required this.selected,
-    required this.badgeText,
     required this.isActive,
-    required this.savingsPercent,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isBestValue = badgeText == 'BEST VALUE';
-    final badgeBg = isActive
-        ? accent
-        : isBestValue
-            ? AppColors.gold
-            : accent;
-    final badgeFg = isBestValue && !isActive ? AppColors.plum : Colors.white;
-    final perDay = duration.perDayPrice;
-    final perDayText = perDay == perDay.roundToDouble()
-        ? '\u20b9${perDay.round()}/day'
-        : '\u20b9${perDay.toStringAsFixed(0)}/day';
-
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: AppDurations.fast,
         curve: Curves.easeOut,
-        height: 168,
+        height: 146,
         padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
         decoration: BoxDecoration(
-          color: selected
-              ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
-              : AppColors.card(isDark),
+          gradient: selected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: tier.cardGradient,
+                )
+              : null,
+          color: selected ? null : AppColors.card(isDark),
           borderRadius: AppRadius.xl,
           border: Border.all(
-            color: selected ? accent : AppColors.border(isDark),
-            width: selected ? 2 : 1,
+            color: selected
+                ? const Color(0xFFFFD66B)
+                : AppColors.border(isDark).withValues(alpha: 0.75),
+            width: selected ? 1.5 : 1,
           ),
           boxShadow: [
             if (selected)
               BoxShadow(
-                color: accent.withValues(alpha: isDark ? 0.25 : 0.16),
+                color: const Color(0xFFFFB300)
+                    .withValues(alpha: isDark ? 0.22 : 0.18),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               )
@@ -548,27 +527,26 @@ class _DurationCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (badgeText != null)
+            if (isActive)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: badgeBg,
+                  color: const Color(0xFF00E676).withValues(alpha: 0.18),
                   borderRadius: AppRadius.circular,
                 ),
-                child: Text(
-                  badgeText!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: const Text(
+                  'ACTIVE',
                   style: TextStyle(
                     fontFamily: AppFonts.urbanistExtraBold,
                     fontSize: 9,
                     letterSpacing: 0.5,
-                    color: badgeFg,
+                    color: Color(0xFF00E676),
                   ),
                 ),
               )
             else
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
             Text(
               duration.label,
               textAlign: TextAlign.center,
@@ -577,7 +555,7 @@ class _DurationCard extends StatelessWidget {
               style: TextStyle(
                 fontFamily: AppFonts.urbanistBold,
                 fontSize: AppFontSize.sm,
-                color: AppColors.textPrimary(isDark),
+                color: selected ? Colors.white : AppColors.textPrimary(isDark),
               ),
             ),
             FittedBox(
@@ -591,7 +569,7 @@ class _DurationCard extends StatelessWidget {
                         fontFamily: AppFonts.urbanistBold,
                         fontSize: AppFontSize.lg,
                         color: selected
-                            ? accent
+                            ? const Color(0xFFFFD66B)
                             : AppColors.textSecondary(isDark),
                       ),
                     ),
@@ -600,7 +578,9 @@ class _DurationCard extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: AppFonts.urbanistExtraBold,
                         fontSize: 28,
-                        color: AppColors.textPrimary(isDark),
+                        color: selected
+                            ? Colors.white
+                            : AppColors.textPrimary(isDark),
                         height: 1.05,
                       ),
                     ),
@@ -608,43 +588,14 @@ class _DurationCard extends StatelessWidget {
                 ),
               ),
             ),
-            Column(
-              children: [
-                Text(
-                  perDayText,
-                  style: TextStyle(
-                    fontFamily: AppFonts.urbanistSemiBold,
-                    fontSize: AppFontSize.xs,
-                    color: AppColors.textSecondary(isDark),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (savingsPercent > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.14),
-                      borderRadius: AppRadius.circular,
-                    ),
-                    child: Text(
-                      'Save $savingsPercent%',
-                      style: const TextStyle(
-                        fontFamily: AppFonts.urbanistBold,
-                        fontSize: 10,
-                        color: AppColors.success,
-                      ),
-                    ),
-                  )
-                else
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 16,
-                    color: selected ? accent : AppColors.textHint(isDark),
-                  ),
-              ],
+            Icon(
+              selected
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
+              color: selected
+                  ? const Color(0xFFFFD66B)
+                  : AppColors.textHint(isDark),
             ),
           ],
         ),
@@ -656,13 +607,13 @@ class _DurationCard extends StatelessWidget {
 class _FeaturesCard extends StatelessWidget {
   final String planName;
   final List<String> features;
-  final Color accent;
+  final PlanTierStyle tier;
   final bool isDark;
 
   const _FeaturesCard({
     required this.planName,
     required this.features,
-    required this.accent,
+    required this.tier,
     required this.isDark,
   });
 
@@ -695,7 +646,8 @@ class _FeaturesCard extends StatelessWidget {
         color: AppColors.card(isDark),
         borderRadius: AppRadius.xl,
         border: Border.all(
-          color: AppColors.border(isDark).withValues(alpha: 0.8),
+          color: const Color(0xFFFFD66B).withValues(alpha: isDark ? 0.22 : 0.35),
+          width: 0.9,
         ),
         boxShadow: [
           AppColors.softShadow(opacity: isDark ? 0.25 : 0.05, blur: 14),
@@ -706,7 +658,7 @@ class _FeaturesCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, color: accent, size: 18),
+              Icon(tier.icon, color: tier.accent, size: 19),
               AppSpacing.w8,
               Text(
                 'Included with $planName',
@@ -732,12 +684,12 @@ class _FeaturesCard extends StatelessWidget {
                   height: 32,
                   width: 32,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.18 : 0.10),
+                    gradient: LinearGradient(colors: tier.buttonGradient),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     _iconForFeature(features[i]),
-                    color: accent,
+                    color: Colors.white,
                     size: 16,
                   ),
                 ),
@@ -752,9 +704,9 @@ class _FeaturesCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.check_rounded,
-                  color: AppColors.success,
+                  color: Color(0xFF00E676),
                   size: 18,
                 ),
               ],
@@ -768,14 +720,15 @@ class _FeaturesCard extends StatelessWidget {
 
 class _BottomCta extends StatelessWidget {
   final bool isDark;
-  final Color accent;
+  final PlanTierStyle tier;
   final bool isLoading;
   final bool isCurrentActiveDuration;
   final String label;
   final VoidCallback? onTap;
+
   const _BottomCta({
     required this.isDark,
-    required this.accent,
+    required this.tier,
     required this.isLoading,
     required this.isCurrentActiveDuration,
     required this.label,
@@ -784,6 +737,8 @@ class _BottomCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null && !isLoading;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       decoration: BoxDecoration(
@@ -807,14 +762,14 @@ class _BottomCta extends StatelessWidget {
                   ),
                   children: [
                     const TextSpan(
-                      text: 'By tapping Continue, you will be charged, your '
+                      text: 'By tapping Subscribe, you will be charged, your '
                           'subscription will auto-renew for the same price and '
                           'duration until you cancel, and you agree to our ',
                     ),
                     TextSpan(
                       text: 'Terms',
                       style: TextStyle(
-                        color: accent,
+                        color: tier.accent,
                         fontFamily: AppFonts.urbanistSemiBold,
                       ),
                     ),
@@ -824,10 +779,49 @@ class _BottomCta extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ),
-          AppButton(
-            label: label,
-            isLoading: isLoading,
-            onPressed: onTap,
+          GestureDetector(
+            onTap: enabled ? onTap : null,
+            child: Opacity(
+              opacity: enabled || isLoading ? 1 : 0.5,
+              child: Container(
+                width: double.infinity,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: tier.pillGradient,
+                  ),
+                  borderRadius: AppRadius.circular,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFB300)
+                          .withValues(alpha: isDark ? 0.25 : 0.22),
+                      blurRadius: 16,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: isLoading
+                    ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: tier.pillTextColor,
+                        ),
+                      )
+                    : Text(
+                        label,
+                        style: TextStyle(
+                          fontFamily: AppFonts.urbanistBold,
+                          fontSize: AppFontSize.md,
+                          color: tier.pillTextColor,
+                        ),
+                      ),
+              ),
+            ),
           ),
         ],
       ),

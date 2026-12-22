@@ -275,6 +275,7 @@ class _ChatListView extends ConsumerWidget {
       child: ListView(
         shrinkWrap: true,
         physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Padding(
             padding: AppPadding.screen,
@@ -299,6 +300,7 @@ class _ChatListView extends ConsumerWidget {
               width: double.infinity,
               child: AppTextField(
                 hintText: AppStrings.searchMatchesLabel(roomCount),
+                autofocus: false,
                 onChanged: (value) =>
                 ref.read(chatSearchQueryProvider.notifier).state = value,
                 prefixIcon: Icons.search,
@@ -333,56 +335,48 @@ class _ChatListView extends ConsumerWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: AppText(
-                title: AppStrings.newMatchesLabel,
-                fontFamily: AppFonts.urbanistBold,
-                fontSize: AppFontSize.md,
-                color: AppColors.textPrimary(isDark),
-              ),
-            ),
-          ),
-          SizedBox(
-            height: context.screenHeight * 0.19,
-            child: matchesAsync.when(
-              loading: () => const Center(
-                child: SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+          if (matchesAsync.isLoading ||
+              (matchesAsync.value?.isNotEmpty ?? false) ||
+              matchesAsync.hasError) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppText(
+                  title: AppStrings.newMatchesLabel,
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.md,
+                  color: AppColors.textPrimary(isDark),
                 ),
               ),
-              error: (error, _) => Center(
-                child: !canMessage
-                    ? AppText(
-                        title: AppStrings.chatMatchesLockedHint,
-                        fontFamily: AppFonts.urbanistMed,
-                        fontSize: AppFontSize.sm,
-                        color: AppColors.textSecondary(isDark),
-                      )
-                    : TextButton(
-                        onPressed: () =>
-                            ref.read(matchesProvider.notifier).refresh(),
-                        child: const AppText(
-                          title: 'Couldn\'t load matches — tap to retry',
+            ),
+            SizedBox(
+              height: context.screenHeight * 0.19,
+              child: matchesAsync.when(
+                loading: () => const Center(
+                  child: SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+                error: (error, _) => Center(
+                  child: !canMessage
+                      ? AppText(
+                          title: AppStrings.chatMatchesLockedHint,
+                          fontFamily: AppFonts.urbanistMed,
+                          fontSize: AppFontSize.sm,
+                          color: AppColors.textSecondary(isDark),
+                        )
+                      : TextButton(
+                          onPressed: () =>
+                              ref.read(matchesProvider.notifier).refresh(),
+                          child: const AppText(
+                            title: 'Couldn\'t load matches — tap to retry',
+                          ),
                         ),
-                      ),
-              ),
-              data: (matches) {
-                if (matches.isEmpty) {
-                  return Center(
-                    child: AppText(
-                      title: 'No new matches yet',
-                      fontFamily: AppFonts.urbanistReg,
-                      fontSize: AppFontSize.sm,
-                      color: AppColors.textHint(isDark),
-                    ),
-                  );
-                }
-                return ListView.separated(
+                ),
+                data: (matches) => ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   itemCount: matches.length,
@@ -390,18 +384,12 @@ class _ChatListView extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     return _NewMatchCard(match: matches[index], isDark: isDark);
                   },
-                );
-              },
+                ),
+              ),
             ),
-          ),
-          Container(
+          ],
+          SizedBox(
             width: double.infinity,
-            margin: const EdgeInsets.only(top: 12),
-            constraints: BoxConstraints(minHeight: context.screenHeight * 0.5),
-            decoration: BoxDecoration(
-              color: AppColors.surface(isDark),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            ),
             child: roomsAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.symmetric(vertical: 60),
@@ -795,9 +783,12 @@ class _RoomTile extends ConsumerWidget {
                       height: 12,
                       width: 12,
                       decoration: BoxDecoration(
-                        color: Colors.greenAccent.shade400,
+                        color: const Color(0xFF00E676),
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.surface(isDark), width: 2),
+                        border: Border.all(
+                          color: AppColors.surface(isDark),
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -872,17 +863,40 @@ class _RoomTile extends ConsumerWidget {
                   )
                 else if (isOnline)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.card(isDark),
-                      borderRadius: AppRadius.circular,
-                      border: Border.all(color: AppColors.border(isDark)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
-                    child: AppText(
-                      title: 'Online',
-                      fontFamily: AppFonts.urbanistSemiBold,
-                      fontSize: AppFontSize.xs,
-                      color: AppColors.textSecondary(isDark),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00C853)
+                          .withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: AppRadius.circular,
+                      border: Border.all(
+                        color: const Color(0xFF00C853)
+                            .withValues(alpha: isDark ? 0.50 : 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF00E676),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        AppText(
+                          title: 'Online',
+                          fontFamily: AppFonts.urbanistBold,
+                          fontSize: AppFontSize.xs,
+                          color: isDark
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF15803D),
+                        ),
+                      ],
                     ),
                   ),
               ],

@@ -65,7 +65,8 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     final currentStatus = ref.read(locationSyncProvider).value;
     if (_isMandatoryLocationFailure(currentStatus)) {
       _showLocationPromptDialog(currentStatus!, ref.read(isDarkModeProvider));
-    } else if (currentStatus == null && !ref.read(locationSyncProvider).isLoading) {
+    } else if (currentStatus == null &&
+        !ref.read(locationSyncProvider).isLoading) {
       ref.read(locationSyncProvider.notifier).syncCurrentLocation();
     }
   }
@@ -156,10 +157,12 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     // ref.watch(callProvider);
 
     final chatRoomsAsync = ref.watch(chatRoomsProvider);
-    final unreadChatCount = chatRoomsAsync.value?.fold<int>(
-      0,
-      (sum, room) => sum + room.unreadCount,
-    ) ?? 0;
+    final unreadChatCount =
+        chatRoomsAsync.value?.fold<int>(
+          0,
+          (sum, room) => sum + room.unreadCount,
+        ) ??
+        0;
 
     // ref.listen<CallUiState>(callProvider, (previous, next) {
     //   final wasIdle = previous == null || previous.phase == CallPhase.idle;
@@ -175,7 +178,9 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
       if (matches == null) return;
 
       if (!SeenMatchesStorage.isSessionInitialized()) {
-        SeenMatchesStorage.seedExistingMatches(matches.map((m) => m.id.toString()));
+        SeenMatchesStorage.seedExistingMatches(
+          matches.map((m) => m.id.toString()),
+        );
         return;
       }
 
@@ -198,7 +203,10 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
       });
     });
 
-    ref.listen<AsyncValue<LocationSyncStatus?>>(locationSyncProvider, (previous, next) {
+    ref.listen<AsyncValue<LocationSyncStatus?>>(locationSyncProvider, (
+      previous,
+      next,
+    ) {
       if (next.isLoading) return;
       final status = next.value;
       if (status == null) return;
@@ -264,6 +272,7 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
           onlineUsersCount: onlineUsersCount,
           unreadChatCount: unreadChatCount,
           onSelect: (i) {
+            FocusManager.instance.primaryFocus?.unfocus();
             ref.read(bottomNavProvider.notifier).select(i);
             if (i == 1) {
               final onlineState = ref.read(onlineUsersProvider);
@@ -283,13 +292,15 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
                 ref.read(chatRoomsProvider.notifier).silentRefresh();
               }
               final matches = ref.read(matchesProvider);
-              if (matches.hasError || (!matches.hasValue && !matches.isLoading)) {
+              if (matches.hasError ||
+                  (!matches.hasValue && !matches.isLoading)) {
                 ref.read(matchesProvider.notifier).silentRefresh();
               }
             }
             if (i == 4) {
               final profile = ref.read(profileProvider);
-              if (profile.hasError || (!profile.hasValue && !profile.isLoading)) {
+              if (profile.hasError ||
+                  (!profile.hasValue && !profile.isLoading)) {
                 ref.read(profileProvider.notifier).silentRefresh();
               }
             }
@@ -346,7 +357,8 @@ Future<bool?> showExitConfirmationDialog(BuildContext context, bool isDark) {
             ),
             AppSpacing.h8,
             AppText(
-              title: 'Aap kahi jaldi mein nahi hai na? 😉\nAapka match yahin wait kar raha hai!',
+              title:
+                  'Aap kahi jaldi mein nahi hai na? 😉\nAapka match yahin wait kar raha hai!',
               textAlign: TextAlign.center,
               fontFamily: AppFonts.urbanistMed,
               fontSize: 13.5,
@@ -574,6 +586,10 @@ class _BottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final unselectedColor = isDark
+        ? const Color(0xFFB8B8B8)
+        : const Color(0xFF8C4A63);
+
     return Container(
       padding: EdgeInsets.only(
         top: 10,
@@ -607,9 +623,7 @@ class _BottomNavBar extends StatelessWidget {
                     : AppColors.transparent,
                 borderRadius: AppRadius.circular,
                 border: isSelected
-                    ? Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.28),
-                      )
+                    ? Border.all(color: AppColors.gold.withValues(alpha: 0.28))
                     : null,
               ),
               child: Column(
@@ -618,14 +632,22 @@ class _BottomNavBar extends StatelessWidget {
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      ShaderMask(
-                        shaderCallback: (bounds) => isSelected
-                            ? AppColors.primaryGradient.createShader(bounds)
-                            : LinearGradient(colors: [
-                          AppColors.textHint(isDark),
-                          AppColors.textHint(isDark),
-                        ]).createShader(bounds),
-                        child: Icon(icon, size: AppSizes.iconMd, color: Colors.white),
+                      AnimatedScale(
+                        scale: isSelected ? 1.22 : 1.0,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutBack,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => isSelected
+                              ? AppColors.primaryGradient.createShader(bounds)
+                              : LinearGradient(
+                                  colors: [unselectedColor, unselectedColor],
+                                ).createShader(bounds),
+                          child: Icon(
+                            icon,
+                            size: AppSizes.iconMd,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                       if (i == 1 && onlineUsersCount > 0)
                         _NavBadge(
@@ -642,9 +664,11 @@ class _BottomNavBar extends StatelessWidget {
                   AppSpacing.h4,
                   AppText(
                     title: label,
-                    fontFamily: isSelected ? AppFonts.urbanistBold : AppFonts.urbanistMed,
+                    fontFamily: isSelected
+                        ? AppFonts.urbanistBold
+                        : AppFonts.urbanistMed,
                     fontSize: 11,
-                    color: isSelected ? AppColors.primary : AppColors.textHint(isDark),
+                    color: isSelected ? AppColors.primary : unselectedColor,
                   ),
                 ],
               ),

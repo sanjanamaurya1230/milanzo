@@ -172,6 +172,94 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     _scrollToBottom();
   }
 
+  Future<void> _sendEmoji(String emoji) async {
+    final result = await ref
+        .read(chatMessagesProvider(_key).notifier)
+        .sendMessage(text: emoji);
+    if (!mounted) return;
+    if (result == ChatSendResult.needsSubscription) {
+      showSubscriptionPromptSheet(context, isSuperlike: false);
+    }
+    _scrollToBottom();
+  }
+
+  void _openEmojiPicker() {
+    final isDark = ref.read(isDarkModeProvider);
+    const emojis = [
+      '❤️', '😍', '😘', '🥰', '😊', '😂',
+      '🔥', '✨', '💕', '🌹', '😉', '🤗',
+      '👋', '🎉', '🥺', '💖', '🫶', '😋',
+      '🤩', '🥳', '💯', '🙈', '💘', '💫',
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          MediaQuery.of(sheetCtx).padding.bottom + 16,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.surface(isDark),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          border: Border(
+            top: BorderSide(
+              color: AppColors.gold.withValues(alpha: isDark ? 0.25 : 0.35),
+            ),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: AppColors.border(isDark),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: emojis.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 6,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+              ),
+              itemBuilder: (_, index) {
+                final emoji = emojis[index];
+                return InkWell(
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    _sendEmoji(emoji);
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.card(isDark),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      emoji,
+                      style: const TextStyle(fontSize: 26),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickImage() async {
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
@@ -629,8 +717,17 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       ),
       body: Container(
         decoration: chatTheme.backgroundDecoration(isDark),
-        child: SafeArea(
-          child: Column(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _LoveThemePatternPainter(isDark: isDark),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Column(
             children: [
               Expanded(
                 child: messagesAsync.when(
@@ -680,6 +777,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     return ListView.builder(
                       controller: _scrollController,
                       reverse: true,
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                       itemCount:
                           reversed.length + (state.isLoadingMore ? 1 : 0),
@@ -796,11 +895,14 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   onChanged: _onTextChanged,
                   onSend: _send,
                   onPickImage: _pickImage,
+                  onPickEmoji: _openEmojiPicker,
                   surfaceColor: chatTheme.surfaceColor(isDark),
                 ),
               ],
             ],
           ),
+        ),
+          ],
         ),
       ),
     );
@@ -1083,8 +1185,19 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isMine ? AppColors.primary : AppColors.card(isDark);
-    final textColor = isMine ? Colors.white : AppColors.textPrimary(isDark);
+    final sentGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: isDark
+          ? const [Color(0xFF8A2B56), Color(0xFF631E3E)]
+          : const [Color(0xFFFFB8D0), Color(0xFFFFD6E5)],
+    );
+    final textColor = isMine
+        ? (isDark ? Colors.white : const Color(0xFF360D1E))
+        : AppColors.textPrimary(isDark);
+    final metaColor = isMine
+        ? (isDark ? Colors.white70 : const Color(0xFF7A3852))
+        : AppColors.textHint(isDark);
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
@@ -1095,7 +1208,27 @@ class _MessageBubble extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: message.failed ? AppColors.error.withValues(alpha: 0.15) : bg,
+          color: message.failed
+              ? AppColors.error.withValues(alpha: 0.15)
+              : (isMine ? null : AppColors.card(isDark)),
+          gradient: (!message.failed && isMine) ? sentGradient : null,
+          border: (!message.failed && isMine)
+              ? Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : const Color(0xFFF6A8C3).withValues(alpha: 0.55),
+                  width: 0.8,
+                )
+              : null,
+          boxShadow: [
+            if (!message.failed && isMine)
+              BoxShadow(
+                color: (isDark ? Colors.black : const Color(0xFFF28BAE))
+                    .withValues(alpha: isDark ? 0.28 : 0.18),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+          ],
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -1163,9 +1296,7 @@ class _MessageBubble extends StatelessWidget {
                     'Sending…',
                     style: TextStyle(
                       fontSize: 10,
-                      color: isMine
-                          ? Colors.white70
-                          : AppColors.textHint(isDark),
+                      color: metaColor,
                     ),
                   )
                 else ...[
@@ -1173,9 +1304,7 @@ class _MessageBubble extends StatelessWidget {
                     _formatTime(message.createdAt),
                     style: TextStyle(
                       fontSize: 10,
-                      color: isMine
-                          ? Colors.white70
-                          : AppColors.textHint(isDark),
+                      color: metaColor,
                     ),
                   ),
                   if (isMine) ...[
@@ -1186,8 +1315,10 @@ class _MessageBubble extends StatelessWidget {
                           : Icons.done_rounded,
                       size: 13,
                       color: message.isSeen
-                          ? Colors.lightBlueAccent
-                          : Colors.white70,
+                          ? (isDark
+                              ? Colors.lightBlueAccent
+                              : const Color(0xFF0284C7))
+                          : metaColor,
                     ),
                   ],
                 ],
@@ -1259,6 +1390,7 @@ class _InputBar extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onSend;
   final VoidCallback onPickImage;
+  final VoidCallback onPickEmoji;
   final Color surfaceColor;
 
   const _InputBar({
@@ -1268,6 +1400,7 @@ class _InputBar extends StatelessWidget {
     required this.onChanged,
     required this.onSend,
     required this.onPickImage,
+    required this.onPickEmoji,
     required this.surfaceColor,
   });
 
@@ -1292,6 +1425,7 @@ class _InputBar extends StatelessWidget {
         children: [
           IconButton(
             onPressed: isUploadingImage ? null : onPickImage,
+            visualDensity: VisualDensity.compact,
             icon: isUploadingImage
                 ? const SizedBox(
                     height: 18,
@@ -1302,6 +1436,14 @@ class _InputBar extends StatelessWidget {
                     Icons.image_outlined,
                     color: AppColors.textSecondary(isDark),
                   ),
+          ),
+          IconButton(
+            onPressed: onPickEmoji,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.emoji_emotions_outlined,
+              color: AppColors.textSecondary(isDark),
+            ),
           ),
           Expanded(
             child: AppTextField(
@@ -1441,9 +1583,21 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
                     child: Container(
                       height: 46,
                       width: 46,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFD82E6F), Color(0xFF9C2566)],
+                        ),
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFB5286B)
+                                .withValues(alpha: 0.30),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       child: const Icon(
                         Icons.send_rounded,
@@ -1460,4 +1614,50 @@ class _ImagePreviewScreenState extends State<_ImagePreviewScreen> {
       ),
     );
   }
+}
+
+class _LoveThemePatternPainter extends CustomPainter {
+  final bool isDark;
+
+  const _LoveThemePatternPainter({required this.isDark});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = (isDark ? const Color(0xFFFF4D8D) : const Color(0xFFFF3B7F))
+          .withValues(alpha: isDark ? 0.095 : 0.105)
+      ..style = PaintingStyle.fill;
+
+    const stepX = 104.0;
+    const stepY = 98.0;
+
+    for (var row = 0; row * stepY < size.height + stepY; row++) {
+      final offsetX = row.isOdd ? stepX * 0.5 : 0.0;
+      for (var col = -1; col * stepX < size.width + stepX; col++) {
+        final cx = col * stepX + offsetX + 28;
+        final cy = row * stepY + 28;
+        final heartSize = (row + col).isEven ? 19.0 : 14.0;
+        final angle = ((row + col) % 3 - 1) * 0.22;
+
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.rotate(angle);
+        _drawHeart(canvas, heartSize, paint);
+        canvas.restore();
+      }
+    }
+  }
+
+  void _drawHeart(Canvas canvas, double s, Paint paint) {
+    final path = Path()
+      ..moveTo(0, s * 0.35)
+      ..cubicTo(-s * 0.55, -s * 0.2, -s, s * 0.25, 0, s)
+      ..cubicTo(s, s * 0.25, s * 0.55, -s * 0.2, 0, s * 0.35)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LoveThemePatternPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }

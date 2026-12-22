@@ -61,7 +61,7 @@ class VerifyOtpNotifier extends AsyncNotifier<VerifyOtpResult?> {
         sl<ApiClient>().setAuthToken(result.authToken!);
       }
 
-      invalidateUserScopedProviders(ref);
+      invalidateUserScopedProviders(ref, includeAuth: false);
     }
   }
 

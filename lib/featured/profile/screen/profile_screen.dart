@@ -12,6 +12,7 @@ import 'package:date_your_love/featured/profile/provider/edit_profile_provider.d
 import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/profile/screen/edit_profile_screen.dart';
+import 'package:date_your_love/featured/profile/screen/plans_screen/plan_tier_style.dart';
 import 'package:date_your_love/featured/profile/screen/plans_screen/plans_detail_screen.dart';
 import 'package:date_your_love/featured/profile/screen/setting_screen.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
@@ -623,7 +624,7 @@ class _PlansCarousel extends ConsumerStatefulWidget {
 }
 
 class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
-  final PageController _controller = PageController(viewportFraction: 0.92);
+  final PageController _controller = PageController(viewportFraction: 0.86);
 
   @override
   void dispose() {
@@ -668,9 +669,10 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
           );
         }
         return SizedBox(
-          height: 230,
+          height: 212,
           child: PageView.builder(
             controller: _controller,
+            padEnds: false,
             itemCount: plans.length,
             itemBuilder: (context, index) {
               final plan = plans[index];
@@ -705,228 +707,210 @@ class _PlanBannerCard extends ConsumerWidget {
     required this.onTap,
   });
 
-  Color _accentFor(String name) {
-    switch (name.toLowerCase()) {
-      case 'gold':
-        return AppColors.gold;
-      case 'platinum plus':
-      case 'platinum':
-        return AppColors.violetLight;
-      default:
-        return AppColors.primary;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = ref.watch(isDarkModeProvider);
-    final accent = _accentFor(plan.planName);
-    final cardColor = isDark
-        ? const Color(0xFF17171B)
-        : AppColors.card(false);
-    final borderColor = isActive
-        ? accent
-        : isDark
-            ? Colors.white.withValues(alpha: 0.10)
-            : AppColors.border(false).withValues(alpha: 0.65);
+    final tier = PlanTierStyle.fromName(plan.planName, isDark: isDark);
+    final accent = tier.accent;
+    final subtitleText = isActive
+        ? (activeSub != null
+            ? '${activeSub!.durationLabel} · Valid until ${DateFormat('d MMM yyyy').format(activeSub!.expiresAt)}'
+            : '${plan.planName} Plan Active')
+        : (plan.description.isNotEmpty
+            ? plan.description
+            : '${plan.features.length} premium benefits unlocked');
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: EdgeInsets.symmetric(horizontal: fullWidth ? 0 : 5),
-        padding: const EdgeInsets.all(18),
+        margin: EdgeInsets.only(right: fullWidth ? 0 : 12),
         decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: AppRadius.card,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: tier.cardGradient,
+          ),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: borderColor,
-            width: isActive ? 1.5 : 1,
+            color: const Color(0xFFFFD66B)
+                .withValues(alpha: isDark ? 0.28 : 0.42),
+            width: 0.9,
           ),
           boxShadow: [
-            AppColors.softShadow(opacity: isDark ? 0.30 : 0.06, blur: 16),
+            BoxShadow(
+              color: const Color(0xFFFFB300)
+                  .withValues(alpha: isDark ? 0.18 : 0.22),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  height: 36,
-                  width: 36,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-                    borderRadius: AppRadius.md,
-                  ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -14,
+                bottom: -14,
+                child: Transform.rotate(
+                  angle: -0.22,
                   child: Icon(
-                    Icons.workspace_premium_rounded,
-                    color: accent,
-                    size: 20,
+                    tier.icon,
+                    size: 136,
+                    color: (isDark ? Colors.white : accent)
+                        .withValues(alpha: isDark ? 0.06 : 0.08),
                   ),
                 ),
-                AppSpacing.w12,
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppText(
-                        title: plan.planName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        fontFamily: AppFonts.frauncesSemiBold,
-                        fontSize: AppFontSize.xl,
-                        color: AppColors.textPrimary(isDark),
-                      ),
-                      AppText(
-                        title: '${plan.features.length} premium benefits',
-                        fontFamily: AppFonts.urbanistMed,
-                        fontSize: AppFontSize.xs,
-                        color: AppColors.textSecondary(isDark),
-                      ),
-                    ],
-                  ),
-                ),
-                if (isActive)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withValues(alpha: 0.14),
-                      borderRadius: AppRadius.circular,
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check_circle_rounded, size: 13, color: AppColors.success),
-                        SizedBox(width: 4),
-                        Text(
-                          'ACTIVE',
-                          style: TextStyle(
-                            fontFamily: AppFonts.urbanistBold,
-                            fontSize: 10,
-                            letterSpacing: 0.5,
-                            color: AppColors.success,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-                      borderRadius: AppRadius.circular,
-                    ),
-                    child: AppText(
-                      title: 'From \u20b9${plan.startingPrice}',
-                      fontFamily: AppFonts.urbanistBold,
-                      fontSize: AppFontSize.xs,
-                      color: accent,
-                    ),
-                  ),
-              ],
-            ),
-            if (plan.description.isNotEmpty) ...[
-              AppSpacing.h12,
-              AppText(
-                title: plan.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                fontFamily: AppFonts.urbanistReg,
-                fontSize: AppFontSize.sm,
-                color: AppColors.textSecondary(isDark),
-                height: 1.4,
               ),
-            ],
-            if (isActive) ...[
-              AppSpacing.h12,
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: isDark ? 0.12 : 0.08),
-                  borderRadius: AppRadius.md,
-                  border: Border.all(
-                    color: AppColors.success.withValues(alpha: 0.30),
-                  ),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      activeSub != null
-                          ? '${activeSub!.planName} · ${activeSub!.durationLabel} (\u20b9${activeSub!.price})'
-                          : '${plan.planName} Plan Active',
-                      style: TextStyle(
-                        fontFamily: AppFonts.urbanistBold,
-                        fontSize: AppFontSize.sm,
-                        color: AppColors.textPrimary(isDark),
+                    Row(
+                      children: [
+                        ShaderMask(
+                          shaderCallback: (bounds) => LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: tier.titleGradient,
+                          ).createShader(bounds),
+                          child: Icon(
+                            tier.icon,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
+                        AppSpacing.w10,
+                        Expanded(
+                          child: ShaderMask(
+                            shaderCallback: (bounds) => LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: tier.titleGradient,
+                            ).createShader(bounds),
+                            child: AppText(
+                              title: plan.planName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              fontFamily: AppFonts.urbanistBold,
+                              fontSize: 21,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (isActive)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF00E676)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: AppRadius.circular,
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 12,
+                                  color: Color(0xFF00E676),
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'ACTIVE',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.urbanistBold,
+                                    fontSize: 10,
+                                    letterSpacing: 0.5,
+                                    color: Color(0xFF00E676),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              borderRadius: AppRadius.circular,
+                            ),
+                            child: AppText(
+                              title: 'From \u20b9${plan.startingPrice}',
+                              fontFamily: AppFonts.urbanistBold,
+                              fontSize: 11.5,
+                              color: accent,
+                            ),
+                          ),
+                      ],
+                    ),
+                    AppSpacing.h12,
+                    AppText(
+                      title: subtitleText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      fontFamily: AppFonts.urbanistMed,
+                      fontSize: 14,
+                      height: 1.4,
+                      color: Colors.white.withValues(alpha: 0.86),
+                    ),
+                    AppSpacing.h18,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 26,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: tier.pillGradient,
+                        ),
+                        borderRadius: AppRadius.circular,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(
+                              alpha: isDark ? 0.28 : 0.22,
+                            ),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isActive ? 'Manage Plan' : 'Subscribe',
+                            style: TextStyle(
+                              fontFamily: AppFonts.urbanistBold,
+                              fontSize: 14,
+                              color: tier.pillTextColor,
+                            ),
+                          ),
+                          if (isActive) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 15,
+                              color: tier.pillTextColor,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    if (activeSub != null) ...[
-                      AppSpacing.h2,
-                      Text(
-                        'Valid until ${DateFormat('d MMM yyyy').format(activeSub!.expiresAt)} · ${activeSub!.daysRemaining}d left',
-                        style: TextStyle(
-                          fontFamily: AppFonts.urbanistMed,
-                          fontSize: AppFontSize.xs,
-                          color: AppColors.success,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
-            ] else if (plan.durations.isNotEmpty) ...[
-              AppSpacing.h14,
-              Text(
-                plan.durations
-                    .take(3)
-                    .map((d) => '${d.label} \u20b9${d.price}')
-                    .join('  \u00b7  '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppFonts.urbanistSemiBold,
-                  fontSize: AppFontSize.sm,
-                  color: AppColors.textPrimary(isDark),
-                ),
-              ),
             ],
-            AppSpacing.h14,
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
-                    : accent,
-                borderRadius: AppRadius.lg,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    isActive
-                        ? 'View & Manage Plans'
-                        : 'Get ${plan.planName} · From \u20b9${plan.startingPrice}',
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistBold,
-                      fontSize: AppFontSize.sm,
-                      color: isActive ? accent : Colors.white,
-                    ),
-                  ),
-                  AppSpacing.w6,
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: isActive ? accent : Colors.white,
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
