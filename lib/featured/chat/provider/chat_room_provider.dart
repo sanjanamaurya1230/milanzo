@@ -8,7 +8,6 @@ import 'package:date_your_love/featured/chat/provider/current_chat_room_provider
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/chat/repository/chat_repo.dart';
 import 'package:date_your_love/featured/like/provider/block_user_provider.dart'; // 🔑 NEW
-import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/services/service_locator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,8 +19,6 @@ final chatRepositoryProvider = Provider<ChatRepository>((ref) {
 });
 
 class ChatRoomsNotifier extends AsyncNotifier<List<ChatRoom>> {
-  Timer? _pollTimer;
-
   @override
   Future<List<ChatRoom>> build() {
     final socketService = ref.read(socketServiceProvider);
@@ -31,10 +28,7 @@ class ChatRoomsNotifier extends AsyncNotifier<List<ChatRoom>> {
     ref.onDispose(() {
       messageSub.cancel();
       roomUpdateSub.cancel();
-      _pollTimer?.cancel();
     });
-
-    _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) => silentRefresh());
 
     return _fetch();
   }
@@ -81,8 +75,9 @@ class ChatRoomsNotifier extends AsyncNotifier<List<ChatRoom>> {
 
   Future<void> silentRefresh() async {
     final result = await AsyncValue.guard(_fetch);
-    state = result;
-    ref.invalidate(likesProvider);
+    if (result.hasValue) {
+      state = result;
+    }
   }
 
   void updateBlockStatus(int otherUserId, bool isBlocked) {
@@ -145,6 +140,29 @@ class ChatRoomsNotifier extends AsyncNotifier<List<ChatRoom>> {
     final newList = [
       updatedRoom,
       ...current.where((r) => r.roomId != msg.roomId),
+    ];
+    state = AsyncValue.data(newList);
+  }
+
+  void markSentMessage(String roomId, String preview) {
+    final current = state.asData?.value;
+    if (current == null) {
+      silentRefresh();
+      return;
+    }
+    final idx = current.indexWhere((r) => r.roomId == roomId);
+    if (idx == -1) {
+      silentRefresh();
+      return;
+    }
+    final updatedRoom = current[idx].copyWith(
+      lastMessagePreview: preview,
+      lastMessageAt: DateTime.now(),
+      unreadCount: 0,
+    );
+    final newList = [
+      updatedRoom,
+      ...current.where((r) => r.roomId != roomId),
     ];
     state = AsyncValue.data(newList);
   }

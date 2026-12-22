@@ -4,14 +4,20 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/featured/profile/model/plans_model.dart';
 import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
+import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/profile/screen/plans_screen/plans_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 Future<void> showSubscriptionPromptSheet(
-    BuildContext context, {
-      required bool isSuperlike,
-    }) {
+  BuildContext context, {
+  required bool isSuperlike,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (container.read(profileProvider).value?.isHost == true) {
+    return Future.value();
+  }
+
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -40,115 +46,155 @@ class SubscriptionPromptSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = ref.watch(isDarkModeProvider);
     final plansAsync = ref.watch(plansProvider);
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+    final sheetBg = isDark ? const Color(0xFF141418) : AppColors.bg(false);
+    final accent = isSuperlike ? AppColors.gold : AppColors.primary;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.62,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.bg(isDark),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        decoration: BoxDecoration(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : AppColors.border(false).withValues(alpha: 0.5),
+            ),
           ),
-          child: ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              Center(
-                child: Container(
-                  height: 4,
-                  width: 40,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(
-                    color: AppColors.border(isDark),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Icon(
-                isSuperlike ? Icons.star_rounded : Icons.favorite_rounded,
-                color: isSuperlike ? AppColors.gold : AppColors.primary,
-                size: 40,
-              ),
-              AppSpacing.h12,
-              Text(
-                isSuperlike
-                    ? 'You\'re out of Super Likes for today'
-                    : 'You\'ve hit today\'s free like limit',
-                style: TextStyle(
-                  fontFamily: AppFonts.frauncesSemiBold,
-                  fontSize: AppFontSize.xl,
-                  color: AppColors.textPrimary(isDark),
-                ),
-              ),
-              AppSpacing.h8,
-              Text(
-                'Upgrade your plan to get more likes, Super Likes, '
-                    'and get seen by more people every day.',
-                style: TextStyle(
-                  fontFamily: AppFonts.urbanistReg,
-                  fontSize: AppFontSize.sm,
-                  color: AppColors.textSecondary(isDark),
-                  height: 1.4,
-                ),
-              ),
-              AppSpacing.h20,
-              plansAsync.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (error, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: TextButton(
-                    onPressed: () => ref.read(plansProvider.notifier).refresh(),
-                    child: const Text('Couldn\'t load plans — tap to retry'),
-                  ),
-                ),
-                data: (plans) {
-                  if (plans.isEmpty) return const SizedBox.shrink();
-                  return Column(
-                    children: [
-                      for (final plan in plans) ...[
-                        _PlanRow(
-                          plan: plan,
-                          accent: _planAccent(plan.planName),
-                          isDark: isDark,
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => PlanDetailScreen(plan: plan),
-                              ),
-                            );
-                          },
-                        ),
-                        AppSpacing.h10,
-                      ],
-                    ],
-                  );
-                },
-              ),
-              AppSpacing.h8,
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Maybe later',
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistSemiBold,
-                      fontSize: AppFontSize.sm,
-                      color: AppColors.textSecondary(isDark),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    height: 4,
+                    width: 36,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppColors.border(isDark),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-              ),
-            ],
+                Row(
+                  children: [
+                    Container(
+                      height: 42,
+                      width: 42,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                        borderRadius: AppRadius.md,
+                      ),
+                      child: Icon(
+                        isSuperlike
+                            ? Icons.star_rounded
+                            : Icons.favorite_rounded,
+                        color: accent,
+                        size: 22,
+                      ),
+                    ),
+                    AppSpacing.w12,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSuperlike
+                                ? 'Out of Super Likes'
+                                : 'Daily Like Limit Reached',
+                            style: TextStyle(
+                              fontFamily: AppFonts.frauncesSemiBold,
+                              fontSize: AppFontSize.xl,
+                              color: AppColors.textPrimary(isDark),
+                            ),
+                          ),
+                          AppSpacing.h2,
+                          Text(
+                            'Upgrade to get unlimited likes, Super Likes & chat.',
+                            style: TextStyle(
+                              fontFamily: AppFonts.urbanistReg,
+                              fontSize: AppFontSize.xs,
+                              color: AppColors.textSecondary(isDark),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                AppSpacing.h16,
+                plansAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (error, _) => Center(
+                    child: TextButton(
+                      onPressed: () =>
+                          ref.read(plansProvider.notifier).refresh(),
+                      child: const Text('Couldn\'t load plans — tap to retry'),
+                    ),
+                  ),
+                  data: (plans) {
+                    if (plans.isEmpty) return const SizedBox.shrink();
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (int i = 0; i < plans.length; i++) ...[
+                          if (i > 0) AppSpacing.h10,
+                          _PlanRow(
+                            plan: plans[i],
+                            accent: _planAccent(plans[i].planName),
+                            isDark: isDark,
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      PlanDetailScreen(plan: plans[i]),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+                AppSpacing.h8,
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Maybe later',
+                      style: TextStyle(
+                        fontFamily: AppFonts.urbanistSemiBold,
+                        fontSize: AppFontSize.sm,
+                        color: AppColors.textSecondary(isDark),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -158,6 +204,7 @@ class _PlanRow extends StatelessWidget {
   final Color accent;
   final bool isDark;
   final VoidCallback onTap;
+
   const _PlanRow({
     required this.plan,
     required this.accent,
@@ -167,44 +214,87 @@ class _PlanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardBg = isDark ? const Color(0xFF1C1C22) : AppColors.card(false);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : AppColors.border(false).withValues(alpha: 0.55);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.card(isDark),
-          borderRadius: AppRadius.card,
-          border: Border.all(color: accent.withValues(alpha: 0.3)),
+          color: cardBg,
+          borderRadius: AppRadius.xl,
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           children: [
             Container(
-              height: 38,
-              width: 38,
+              height: 40,
+              width: 40,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+                color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                borderRadius: AppRadius.md,
               ),
-              child: Icon(Icons.workspace_premium_rounded, color: accent, size: 20),
+              child: Icon(
+                Icons.workspace_premium_rounded,
+                color: accent,
+                size: 20,
+              ),
             ),
             AppSpacing.w12,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    plan.planName.toUpperCase(),
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistExtraBold,
-                      fontSize: AppFontSize.sm,
-                      color: AppColors.textPrimary(isDark),
-                      letterSpacing: 0.5,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          plan.planName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: AppFontSize.md,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                      ),
+                      AppSpacing.w8,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.12),
+                          borderRadius: AppRadius.circular,
+                        ),
+                        child: Text(
+                          'From \u20b9${plan.startingPrice}',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistBold,
+                            fontSize: 11,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  AppSpacing.h4,
                   Text(
-                    '${plan.features.length} features included',
+                    plan.durations.isNotEmpty
+                        ? plan.durations
+                            .take(3)
+                            .map((d) => '${d.label} \u20b9${d.price}')
+                            .join('  \u00b7  ')
+                        : '${plan.features.length} premium features',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: AppFonts.urbanistReg,
+                      fontFamily: AppFonts.urbanistMed,
                       fontSize: AppFontSize.xs,
                       color: AppColors.textSecondary(isDark),
                     ),
@@ -212,16 +302,12 @@ class _PlanRow extends StatelessWidget {
                 ],
               ),
             ),
-            Text(
-              '\u20b9${plan.startingPrice}',
-              style: TextStyle(
-                fontFamily: AppFonts.urbanistBold,
-                fontSize: AppFontSize.md,
-                color: accent,
-              ),
+            AppSpacing.w8,
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 18,
+              color: accent,
             ),
-            AppSpacing.w4,
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: accent),
           ],
         ),
       ),

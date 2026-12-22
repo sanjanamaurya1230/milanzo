@@ -1,4 +1,6 @@
 import 'package:date_your_love/core/network/api_client.dart';
+import 'package:date_your_love/core/utils/logger.dart';
+import 'package:date_your_love/dev/env.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/featured/profile/model/active_subs_model.dart';
@@ -9,6 +11,7 @@ import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/profile/repository/subs_repo.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/services/service_locator.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paytmpayments_allinonesdk/paytmpayments_allinonesdk.dart';
@@ -69,15 +72,29 @@ class SubscriptionNotifier extends Notifier<SubscribeState> {
 
       state = state.copyWith(status: SubscribeStatus.launchingPaytm, errorMessage: null);
 
+      final isStaging = initiate.paytmUrl.isNotEmpty
+          ? initiate.paytmUrl.toLowerCase().contains('stage')
+          : !AppEnv.isProd;
+      final restrictAppInvoke = isStaging;
+
+      AppLogger.info(
+        'PAYTM START TXN: orderId=${initiate.orderId}, mid=${initiate.mid}, '
+        'amount=${initiate.txnAmount}, isStaging=$isStaging, '
+        'restrictAppInvoke=$restrictAppInvoke, paytmUrl=${initiate.paytmUrl}',
+      );
+
       final result = await PaytmPaymentsAllinonesdk().startTransaction(
         initiate.mid,
         initiate.orderId,
         initiate.txnAmount,
         initiate.txnToken,
         initiate.callbackUrl,
-        true,
-        false,
+        isStaging,
+        restrictAppInvoke,
       );
+
+      AppLogger.info('PAYTM TXN RESULT: $result');
+      debugPrint('PAYTM TXN RESULT: $result');
 
       final status = result?['STATUS']?.toString().toUpperCase();
       final isSuccess = status == 'TXN_SUCCESS';
@@ -89,6 +106,9 @@ class SubscriptionNotifier extends Notifier<SubscribeState> {
 
       if (isSuccess) {
         final now = DateTime.now();
+        final validDuration = duration.durationDays > 0
+            ? Duration(days: duration.durationDays)
+            : _durationToDays(duration.type);
         await ref.read(activeSubscriptionProvider.notifier).setActive(
           ActiveSubscription(
             planId: plan.planId,
@@ -97,7 +117,7 @@ class SubscriptionNotifier extends Notifier<SubscribeState> {
             durationLabel: duration.label,
             price: duration.price,
             purchasedAt: now,
-            expiresAt: now.add(_durationToDays(duration.type)),
+            expiresAt: now.add(validDuration),
           ),
         );
 

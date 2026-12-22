@@ -5,7 +5,6 @@ import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/explore/screen/explore_screen.dart';
-import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/match_sheet.dart';
@@ -28,7 +27,6 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
   final Map<String, GlobalKey<SwipeCardState>> _keys = {};
   int _filterIndex = -1;
   bool _hasPlayedEntrance = false;
-  bool _hasCheckedMatchesOnEntry = false;
 
   late final AnimationController _entranceController = AnimationController(
     vsync: this,
@@ -60,14 +58,6 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
     _hasPlayedEntrance = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _entranceController.forward(from: 0);
-    });
-  }
-
-  void _maybeCheckMatches() {
-    if (_hasCheckedMatchesOnEntry) return;
-    _hasCheckedMatchesOnEntry = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(matchesProvider.notifier).silentRefresh();
     });
   }
 
@@ -230,7 +220,6 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
               ),
               data: (state) {
                 _maybePlayEntrance();
-                _maybeCheckMatches();
                 return _SwipeDeckView(
                   isDark: isDark,
                   state: state,

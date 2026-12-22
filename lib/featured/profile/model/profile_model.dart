@@ -70,6 +70,7 @@ class ProfileModel {
   final bool isActivePlan;
   final int freeMessagesRemaining;
   final bool isVerified;
+  final bool isHost;
   final String? verificationStatus;
   final String? verificationRejectReason;
   final String? aadhaarNumberMasked;
@@ -119,17 +120,19 @@ class ProfileModel {
     this.isActivePlan = true,
     this.freeMessagesRemaining = 0,
     this.isVerified = false,
+    this.isHost = false,
     this.verificationStatus,
     this.verificationRejectReason,
     this.aadhaarNumberMasked,
   });
 
-  bool get canSendMessage => isActivePlan || freeMessagesRemaining > 0;
+  bool get canSendMessage => isHost || isActivePlan || freeMessagesRemaining > 0;
 
   ProfileModel copyWith({
     bool? isActivePlan,
     int? freeMessagesRemaining,
     bool? isVerified,
+    bool? isHost,
     String? verificationStatus,
     String? verificationRejectReason,
     bool clearRejectReason = false,
@@ -181,6 +184,7 @@ class ProfileModel {
       freeMessagesRemaining:
           freeMessagesRemaining ?? this.freeMessagesRemaining,
       isVerified: isVerified ?? this.isVerified,
+      isHost: isHost ?? this.isHost,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       verificationRejectReason: clearRejectReason
           ? null
@@ -295,6 +299,7 @@ class ProfileModel {
           _toInt(json['free_messages_remaining']) ??
           0,
       isVerified: _toBool(json['is_verified'] ?? userJson['is_verified']),
+      isHost: _toBool(json['is_host'] ?? userJson['is_host']),
       verificationStatus: (json['verification_status'] ??
               userJson['verification_status'])
           ?.toString(),

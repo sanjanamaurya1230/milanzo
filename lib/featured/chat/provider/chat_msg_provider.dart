@@ -318,7 +318,9 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
       }
 
       ref.read(profileProvider.notifier).decrementFreeMessages();
-      ref.read(chatRoomsProvider.notifier).silentRefresh();
+      final preview =
+          (imageUrl != null && imageUrl.isNotEmpty) ? '📷 Photo' : (trimmed ?? '');
+      ref.read(chatRoomsProvider.notifier).markSentMessage(roomId, preview);
       return ChatSendResult.success;
     } on ChatSendForbiddenException {
       ref.read(profileProvider.notifier).markFreeMessagesExhausted();

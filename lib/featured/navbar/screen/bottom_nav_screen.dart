@@ -49,22 +49,43 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     (Icons.person_rounded, 'Profile'),
   ];
 
-  StreamSubscription? _roomUpdateSub;
+  bool _isLocationDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _roomUpdateSub = ref.read(socketServiceProvider).roomUpdates.listen((_) {
-        ref.invalidate(likesProvider);
-      });
+      _checkInitialLocation();
     });
+  }
+
+  void _checkInitialLocation() {
+    if (!mounted) return;
+    final currentStatus = ref.read(locationSyncProvider).value;
+    if (_isMandatoryLocationFailure(currentStatus)) {
+      _showLocationPromptDialog(currentStatus!, ref.read(isDarkModeProvider));
+    } else if (currentStatus == null && !ref.read(locationSyncProvider).isLoading) {
+      ref.read(locationSyncProvider.notifier).syncCurrentLocation();
+    }
+  }
+
+  bool _isMandatoryLocationFailure(LocationSyncStatus? status) {
+    return status == LocationSyncStatus.permissionDenied ||
+        status == LocationSyncStatus.permissionPermanentlyDenied ||
+        status == LocationSyncStatus.serviceDisabled;
+  }
+
+  void _closeApp() {
+    if (Platform.isAndroid) {
+      SystemNavigator.pop();
+    } else {
+      exit(0);
+    }
   }
 
   @override
   void dispose() {
-    _roomUpdateSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -83,32 +104,44 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
   }
 
   void _showLocationPromptDialog(LocationSyncStatus status, bool isDark) {
+    if (_isLocationDialogOpen) return;
+    _isLocationDialogOpen = true;
+
     showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (ctx) => _LocationPromptDialog(
-        isDark: isDark,
-        status: status,
-        onEnable: () async {
-          Navigator.of(ctx).pop();
-          switch (status) {
-            case LocationSyncStatus.serviceDisabled:
-              await Geolocator.openLocationSettings();
-              break;
-            case LocationSyncStatus.permissionPermanentlyDenied:
-              await openAppSettings();
-              break;
-            case LocationSyncStatus.permissionDenied:
-              await ref.read(locationSyncProvider.notifier).retry();
-              break;
-            case LocationSyncStatus.error:
-            case LocationSyncStatus.success:
-              break;
-          }
-        },
-        onNotNow: () => Navigator.of(ctx).pop(),
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: _LocationPromptDialog(
+          isDark: isDark,
+          status: status,
+          onEnable: () async {
+            switch (status) {
+              case LocationSyncStatus.serviceDisabled:
+                await Geolocator.openLocationSettings();
+                break;
+              case LocationSyncStatus.permissionPermanentlyDenied:
+                await openAppSettings();
+                break;
+              case LocationSyncStatus.permissionDenied:
+                Navigator.of(ctx).pop();
+                _isLocationDialogOpen = false;
+                await ref.read(locationSyncProvider.notifier).retry();
+                break;
+              case LocationSyncStatus.error:
+              case LocationSyncStatus.success:
+                Navigator.of(ctx).pop();
+                _isLocationDialogOpen = false;
+                break;
+            }
+          },
+          onExitApp: _closeApp,
+        ),
       ),
-    );
+    ).then((_) {
+      _isLocationDialogOpen = false;
+    });
   }
 
   @override
@@ -166,12 +199,32 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     });
 
     ref.listen<AsyncValue<LocationSyncStatus?>>(locationSyncProvider, (previous, next) {
+      if (next.isLoading) return;
       final status = next.value;
-      if (status == null || status == LocationSyncStatus.success) return;
-      if (previous?.value == status) return;
+      if (status == null) return;
+
+      if (status == LocationSyncStatus.success) {
+        if (_isLocationDialogOpen) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _isLocationDialogOpen) {
+              Navigator.of(context, rootNavigator: true).pop();
+              _isLocationDialogOpen = false;
+            }
+          });
+        }
+        return;
+      }
+
+      if (!_isMandatoryLocationFailure(status)) return;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) _showLocationPromptDialog(status, isDark);
+        if (mounted) {
+          if (_isLocationDialogOpen) {
+            Navigator.of(context, rootNavigator: true).pop();
+            _isLocationDialogOpen = false;
+          }
+          _showLocationPromptDialog(status, isDark);
+        }
       });
     });
 
@@ -213,17 +266,32 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
           onSelect: (i) {
             ref.read(bottomNavProvider.notifier).select(i);
             if (i == 1) {
-              ref.read(onlineUsersProvider.notifier).refresh();
+              final onlineState = ref.read(onlineUsersProvider);
+              if (!onlineState.isConnected || !onlineState.hasReceivedInitial) {
+                ref.read(onlineUsersProvider.notifier).refresh();
+              }
             }
             if (i == 2) {
-              ref.invalidate(likesProvider);
+              final likes = ref.read(likesProvider);
+              if (likes.hasError || (!likes.hasValue && !likes.isLoading)) {
+                ref.invalidate(likesProvider);
+              }
             }
             if (i == 3) {
-              ref.read(chatRoomsProvider.notifier).silentRefresh();
-              ref.read(matchesProvider.notifier).silentRefresh();
+              final rooms = ref.read(chatRoomsProvider);
+              if (rooms.hasError || (!rooms.hasValue && !rooms.isLoading)) {
+                ref.read(chatRoomsProvider.notifier).silentRefresh();
+              }
+              final matches = ref.read(matchesProvider);
+              if (matches.hasError || (!matches.hasValue && !matches.isLoading)) {
+                ref.read(matchesProvider.notifier).silentRefresh();
+              }
             }
             if (i == 4) {
-              ref.read(profileProvider.notifier).silentRefresh();
+              final profile = ref.read(profileProvider);
+              if (profile.hasError || (!profile.hasValue && !profile.isLoading)) {
+                ref.read(profileProvider.notifier).silentRefresh();
+              }
             }
           },
         ),
@@ -318,13 +386,13 @@ class _LocationPromptDialog extends StatelessWidget {
   final bool isDark;
   final LocationSyncStatus status;
   final VoidCallback onEnable;
-  final VoidCallback onNotNow;
+  final VoidCallback onExitApp;
 
   const _LocationPromptDialog({
     required this.isDark,
     required this.status,
     required this.onEnable,
-    required this.onNotNow,
+    required this.onExitApp,
   });
 
   String get _title {
@@ -344,11 +412,11 @@ class _LocationPromptDialog extends StatelessWidget {
   String get _body {
     switch (status) {
       case LocationSyncStatus.serviceDisabled:
-        return "Your device's location is switched off. Turn it on so we can show you matches nearby.";
+        return "Location is required to use this app. Please turn on your device's GPS to continue.";
       case LocationSyncStatus.permissionPermanentlyDenied:
-        return "You've blocked location access. Enable it from Settings to see people near you.";
+        return "Location permission is mandatory. Please enable it from Settings to continue using the app.";
       case LocationSyncStatus.permissionDenied:
-        return 'We need your location to show you matches nearby. Please allow location access.';
+        return 'Location permission is mandatory to find matches nearby. Allow access to continue or exit the app.';
       case LocationSyncStatus.error:
       case LocationSyncStatus.success:
         return "We couldn't fetch your location. Please try again.";
@@ -425,10 +493,10 @@ class _LocationPromptDialog extends StatelessWidget {
               children: [
                 Expanded(
                   child: _DialogButton(
-                    label: 'Not now',
+                    label: 'Exit App',
                     isDark: isDark,
                     filled: false,
-                    onTap: onNotNow,
+                    onTap: onExitApp,
                   ),
                 ),
                 AppSpacing.w12,

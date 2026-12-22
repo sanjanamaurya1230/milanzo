@@ -4,7 +4,9 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/featured/profile/model/active_subs_model.dart';
 import 'package:date_your_love/featured/profile/model/plans_model.dart';
+import 'package:intl/intl.dart';
 import 'package:date_your_love/featured/profile/provider/active_sub_provider.dart';
 import 'package:date_your_love/featured/profile/provider/edit_profile_provider.dart';
 import 'package:date_your_love/featured/profile/provider/plans_provider.dart';
@@ -118,6 +120,7 @@ class _ProfileBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(editProfileProvider);
     final profile = ref.watch(profileProvider).value;
+    final isHost = profile?.isHost == true;
     final isVerified = profile?.isVerified == true;
     final status = profile?.verificationStatus?.toLowerCase();
     final isPending = status == 'pending';
@@ -130,7 +133,7 @@ class _ProfileBody extends ConsumerWidget {
       color: AppColors.primary,
       onRefresh: () => Future.wait([
         ref.read(profileProvider.notifier).refresh(),
-        ref.read(plansProvider.notifier).refresh(),
+        if (!isHost) ref.read(plansProvider.notifier).refresh(),
       ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -361,8 +364,10 @@ class _ProfileBody extends ConsumerWidget {
             MaterialPageRoute(builder: (_) => const EditProfileScreen()),
           ),
         ),
-        AppSpacing.h24,
-        const _PlansCarousel(),
+        if (!isHost) ...[
+          AppSpacing.h24,
+          const _PlansCarousel(),
+        ],
       ],
       ),
     );
@@ -630,6 +635,7 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
   Widget build(BuildContext context) {
     final plansAsync = ref.watch(plansProvider);
     final activeSub = ref.watch(activeSubscriptionProvider).value;
+    final hasActivePlan = ref.watch(profileProvider).value?.isActivePlan == true;
 
     return plansAsync.when(
       loading: () => SizedBox(
@@ -649,10 +655,12 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
         if (plans.isEmpty) return const SizedBox.shrink();
         if (plans.length == 1) {
           final plan = plans.first;
-          final isActive = activeSub != null && activeSub.planId == plan.planId;
+          final isActive = (activeSub != null && activeSub.planId == plan.planId) ||
+              (activeSub == null && hasActivePlan);
           return _PlanBannerCard(
             plan: plan,
             isActive: isActive,
+            activeSub: isActive ? activeSub : null,
             fullWidth: true,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => PlanDetailScreen(plan: plan)),
@@ -660,7 +668,7 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
           );
         }
         return SizedBox(
-          height: 214,
+          height: 230,
           child: PageView.builder(
             controller: _controller,
             itemCount: plans.length,
@@ -670,6 +678,7 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
               return _PlanBannerCard(
                 plan: plan,
                 isActive: isActive,
+                activeSub: isActive ? activeSub : null,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => PlanDetailScreen(plan: plan)),
                 ),
@@ -685,11 +694,13 @@ class _PlansCarouselState extends ConsumerState<_PlansCarousel> {
 class _PlanBannerCard extends ConsumerWidget {
   final Plan plan;
   final bool isActive;
+  final ActiveSubscription? activeSub;
   final bool fullWidth;
   final VoidCallback onTap;
   const _PlanBannerCard({
     required this.plan,
     required this.isActive,
+    this.activeSub,
     this.fullWidth = false,
     required this.onTap,
   });
@@ -780,21 +791,21 @@ class _PlanBannerCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
+                      color: AppColors.success.withValues(alpha: 0.14),
                       borderRadius: AppRadius.circular,
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check_circle_rounded, size: 13, color: accent),
-                        const SizedBox(width: 4),
+                        Icon(Icons.check_circle_rounded, size: 13, color: AppColors.success),
+                        SizedBox(width: 4),
                         Text(
                           'ACTIVE',
                           style: TextStyle(
                             fontFamily: AppFonts.urbanistBold,
                             fontSize: 10,
                             letterSpacing: 0.5,
-                            color: accent,
+                            color: AppColors.success,
                           ),
                         ),
                       ],
@@ -828,7 +839,46 @@ class _PlanBannerCard extends ConsumerWidget {
                 height: 1.4,
               ),
             ],
-            if (plan.durations.isNotEmpty) ...[
+            if (isActive) ...[
+              AppSpacing.h12,
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: isDark ? 0.12 : 0.08),
+                  borderRadius: AppRadius.md,
+                  border: Border.all(
+                    color: AppColors.success.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      activeSub != null
+                          ? '${activeSub!.planName} · ${activeSub!.durationLabel} (\u20b9${activeSub!.price})'
+                          : '${plan.planName} Plan Active',
+                      style: TextStyle(
+                        fontFamily: AppFonts.urbanistBold,
+                        fontSize: AppFontSize.sm,
+                        color: AppColors.textPrimary(isDark),
+                      ),
+                    ),
+                    if (activeSub != null) ...[
+                      AppSpacing.h2,
+                      Text(
+                        'Valid until ${DateFormat('d MMM yyyy').format(activeSub!.expiresAt)} · ${activeSub!.daysRemaining}d left',
+                        style: TextStyle(
+                          fontFamily: AppFonts.urbanistMed,
+                          fontSize: AppFontSize.xs,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ] else if (plan.durations.isNotEmpty) ...[
               AppSpacing.h14,
               Text(
                 plan.durations
@@ -859,7 +909,7 @@ class _PlanBannerCard extends ConsumerWidget {
                 children: [
                   Text(
                     isActive
-                        ? 'Manage Plan'
+                        ? 'View & Manage Plans'
                         : 'Get ${plan.planName} · From \u20b9${plan.startingPrice}',
                     style: TextStyle(
                       fontFamily: AppFonts.urbanistBold,
