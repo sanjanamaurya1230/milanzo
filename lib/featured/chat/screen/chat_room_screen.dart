@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
@@ -25,6 +26,7 @@ import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
 import 'package:date_your_love/shared/textfield/app_textfield.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -77,15 +79,31 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   final _scrollController = ScrollController();
   final _picker = ImagePicker();
   final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _previewPlayer = AudioPlayer();
 
   StreamSubscription<Map<String, dynamic>>? _typingSub;
+  StreamSubscription<Amplitude>? _amplitudeSub;
+  StreamSubscription<PlayerState>? _previewStateSub;
+  StreamSubscription<Duration>? _previewPosSub;
   Timer? _typingClearTimer;
   Timer? _typingEmitCooldown;
   Timer? _recordTimer;
   bool _otherIsTyping = false;
   bool _isUploadingImage = false;
   bool _isRecording = false;
+  bool _isHoldActive = false;
+  bool _isLockedRecording = false;
+  bool _isRecordingPaused = false;
+  bool _isCancellingRecording = false;
+  double _holdDragY = 0.0;
   int _recordSeconds = 0;
+  List<double> _liveAmplitudes = List<double>.filled(28, 0.18);
+
+  String? _previewPath;
+  int _previewDuration = 0;
+  List<double> _previewBars = const [];
+  bool _isPreviewPlaying = false;
+  Duration _previewPosition = Duration.zero;
 
   late final ChatRoomKey _key = (
     roomId: widget.args.roomId,
@@ -96,6 +114,20 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _previewStateSub = _previewPlayer.onPlayerStateChanged.listen((s) {
+      if (!mounted) return;
+      setState(() {
+        _isPreviewPlaying = s == PlayerState.playing;
+        if (s == PlayerState.completed) {
+          _isPreviewPlaying = false;
+          _previewPosition = Duration.zero;
+        }
+      });
+    });
+    _previewPosSub = _previewPlayer.onPositionChanged.listen((pos) {
+      if (!mounted) return;
+      setState(() => _previewPosition = pos);
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -442,11 +474,104 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     );
   }
 
-  Future<void> _startRecording() async {
+  Future<void> _onHoldStart() async {
+    if (_isRecording || _previewPath != null) return;
+    _isHoldActive = true;
+    _isLockedRecording = false;
+    _isRecordingPaused = false;
+    _isCancellingRecording = false;
+    _holdDragY = 0.0;
+    HapticFeedback.mediumImpact();
+    await _startRecording(requireHold: true);
+  }
+
+  void _onHoldMove(Offset offset) {
+    if (!_isHoldActive || _isLockedRecording) return;
+    if (offset.dy < -55) {
+      _lockRecording();
+      return;
+    }
+    final shouldCancel = offset.dx < -70;
+    final clampedY = offset.dy.clamp(-55.0, 0.0);
+    if (shouldCancel != _isCancellingRecording ||
+        (clampedY - _holdDragY).abs() > 2) {
+      if (shouldCancel && !_isCancellingRecording) {
+        HapticFeedback.lightImpact();
+      }
+      if (mounted) {
+        setState(() {
+          _isCancellingRecording = shouldCancel;
+          _holdDragY = clampedY;
+        });
+      }
+    }
+  }
+
+  void _lockRecording() {
+    if (!_isRecording || _isLockedRecording) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _isLockedRecording = true;
+      _isHoldActive = false;
+      _isCancellingRecording = false;
+      _holdDragY = 0.0;
+    });
+  }
+
+  Future<void> _togglePauseResume() async {
+    if (!_isRecording) return;
+    try {
+      if (_isRecordingPaused) {
+        await _recorder.resume();
+        _recordTimer?.cancel();
+        _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (mounted) setState(() => _recordSeconds++);
+        });
+        if (mounted) setState(() => _isRecordingPaused = false);
+      } else {
+        await _recorder.pause();
+        _recordTimer?.cancel();
+        _recordTimer = null;
+        if (mounted) setState(() => _isRecordingPaused = true);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _onHoldEnd() async {
+    if (_isLockedRecording) {
+      _isHoldActive = false;
+      return;
+    }
+    final wasCancelling = _isCancellingRecording;
+    _isHoldActive = false;
+    if (mounted && (_isCancellingRecording || _holdDragY != 0.0)) {
+      setState(() {
+        _isCancellingRecording = false;
+        _holdDragY = 0.0;
+      });
+    }
+    if (!_isRecording) return;
+    if (wasCancelling) {
+      await _cancelRecording();
+    } else {
+      await _stopAndSendRecording();
+    }
+  }
+
+  Future<void> _onMicTap() async {
+    if (_isRecording || _previewPath != null) return;
+    _isHoldActive = false;
+    _isCancellingRecording = false;
+    HapticFeedback.selectionClick();
+    await _startRecording(requireHold: false);
+  }
+
+  Future<void> _startRecording({required bool requireHold}) async {
     if (_isRecording) return;
     try {
       final hasPermission = await _recorder.hasPermission();
       if (!hasPermission) {
+        _isHoldActive = false;
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -455,6 +580,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         );
         return;
       }
+      if (requireHold && !_isHoldActive) return;
 
       final dir = await getTemporaryDirectory();
       final path =
@@ -465,10 +591,32 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         path: path,
       );
 
+      if (requireHold && !_isHoldActive) {
+        final stoppedPath = await _recorder.stop();
+        if (stoppedPath != null) {
+          final file = File(stoppedPath);
+          if (await file.exists()) await file.delete();
+        }
+        return;
+      }
+
+      _amplitudeSub?.cancel();
+      _amplitudeSub = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((amp) {
+            if (!mounted || _isRecordingPaused) return;
+            final norm = ((amp.current + 50) / 50).clamp(0.15, 1.0);
+            setState(() {
+              _liveAmplitudes = [..._liveAmplitudes.skip(1), norm];
+            });
+          });
+
       _recordTimer?.cancel();
       setState(() {
         _isRecording = true;
+        _isRecordingPaused = false;
         _recordSeconds = 0;
+        _liveAmplitudes = List<double>.filled(28, 0.18);
       });
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) {
@@ -476,6 +624,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         }
       });
     } catch (_) {
+      _isHoldActive = false;
       if (mounted) {
         setState(() => _isRecording = false);
       }
@@ -483,8 +632,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   }
 
   Future<void> _cancelRecording() async {
+    _isHoldActive = false;
     _recordTimer?.cancel();
     _recordTimer = null;
+    _amplitudeSub?.cancel();
+    _amplitudeSub = null;
     try {
       final path = await _recorder.stop();
       if (path != null) {
@@ -495,9 +647,92 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     if (mounted) {
       setState(() {
         _isRecording = false;
+        _isHoldActive = false;
+        _isLockedRecording = false;
+        _isRecordingPaused = false;
+        _isCancellingRecording = false;
+        _holdDragY = 0.0;
         _recordSeconds = 0;
       });
     }
+  }
+
+  Future<void> _stopToPreview() async {
+    if (!_isRecording) return;
+    final duration = _recordSeconds < 1 ? 1 : _recordSeconds;
+    _isHoldActive = false;
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    _amplitudeSub?.cancel();
+    _amplitudeSub = null;
+
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (_) {}
+
+    if (path == null) {
+      if (mounted) setState(() => _isRecording = false);
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _isCancellingRecording = false;
+        _recordSeconds = 0;
+        _previewPath = path;
+        _previewDuration = duration;
+        _previewBars = List<double>.from(_liveAmplitudes);
+        _previewPosition = Duration.zero;
+        _isPreviewPlaying = false;
+      });
+    }
+  }
+
+  Future<void> _togglePreviewPlay() async {
+    final path = _previewPath;
+    if (path == null) return;
+    if (_isPreviewPlaying) {
+      await _previewPlayer.pause();
+    } else {
+      await _previewPlayer.play(DeviceFileSource(path));
+    }
+  }
+
+  Future<void> _discardPreview() async {
+    await _previewPlayer.stop();
+    final path = _previewPath;
+    if (path != null) {
+      final file = File(path);
+      if (await file.exists()) await file.delete().catchError((_) => file);
+    }
+    if (mounted) {
+      setState(() {
+        _previewPath = null;
+        _previewDuration = 0;
+        _previewBars = const [];
+        _previewPosition = Duration.zero;
+        _isPreviewPlaying = false;
+      });
+    }
+  }
+
+  Future<void> _sendPreview() async {
+    final path = _previewPath;
+    final duration = _previewDuration;
+    if (path == null) return;
+    await _previewPlayer.stop();
+    if (mounted) {
+      setState(() {
+        _previewPath = null;
+        _previewDuration = 0;
+        _previewBars = const [];
+        _previewPosition = Duration.zero;
+        _isPreviewPlaying = false;
+      });
+    }
+    await _uploadAndSendVoice(File(path), duration);
   }
 
   Future<void> _stopAndSendRecording() async {
@@ -505,6 +740,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final duration = _recordSeconds;
     _recordTimer?.cancel();
     _recordTimer = null;
+    _amplitudeSub?.cancel();
+    _amplitudeSub = null;
 
     String? path;
     try {
@@ -514,6 +751,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     if (mounted) {
       setState(() {
         _isRecording = false;
+        _isHoldActive = false;
+        _isLockedRecording = false;
+        _isRecordingPaused = false;
+        _isCancellingRecording = false;
+        _holdDragY = 0.0;
         _recordSeconds = 0;
       });
     }
@@ -531,9 +773,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       return;
     }
 
-    final file = File(path);
-    if (!await file.exists()) return;
+    await _uploadAndSendVoice(File(path), duration);
+  }
 
+  Future<void> _uploadAndSendVoice(File file, int duration) async {
+    if (!await file.exists()) return;
     final result = await ref
         .read(chatMessagesProvider(_key).notifier)
         .sendVoiceMessage(file: file, durationSeconds: duration);
@@ -550,7 +794,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     _typingClearTimer?.cancel();
     _typingEmitCooldown?.cancel();
     _recordTimer?.cancel();
+    _amplitudeSub?.cancel();
+    _previewStateSub?.cancel();
+    _previewPosSub?.cancel();
     _recorder.dispose();
+    _previewPlayer.dispose();
     _scrollController.dispose();
     _textController.dispose();
     super.dispose();
@@ -1037,21 +1285,57 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                       ],
                     ),
                   ),
-                _InputBar(
-                  controller: _textController,
-                  isDark: isDark,
-                  isUploadingImage: _isUploadingImage,
-                  isRecording: _isRecording,
-                  recordSeconds: _recordSeconds,
-                  onChanged: _onTextChanged,
-                  onSend: _send,
-                  onPickImage: _pickImage,
-                  onPickEmoji: _openEmojiPicker,
-                  onStartRecording: _startRecording,
-                  onCancelRecording: _cancelRecording,
-                  onSendRecording: _stopAndSendRecording,
-                  surfaceColor: chatTheme.surfaceColor(isDark),
-                ),
+                if (_isLockedRecording)
+                  _LockedRecordingSheet(
+                    isDark: isDark,
+                    recordSeconds: _recordSeconds,
+                    isPaused: _isRecordingPaused,
+                    amplitudes: _liveAmplitudes,
+                    onDelete: _cancelRecording,
+                    onTogglePause: _togglePauseResume,
+                    onStopToPreview: _stopToPreview,
+                    onSend: _stopAndSendRecording,
+                  )
+                else
+                  _InputBar(
+                    controller: _textController,
+                    isDark: isDark,
+                    isUploadingImage: _isUploadingImage,
+                    isRecording: _isRecording,
+                    isHoldRecording: _isHoldActive,
+                    isCancelling: _isCancellingRecording,
+                    holdDragY: _holdDragY,
+                    recordSeconds: _recordSeconds,
+                    liveAmplitudes: _liveAmplitudes,
+                    hasPreview: _previewPath != null,
+                    isPreviewPlaying: _isPreviewPlaying,
+                    previewDuration: _previewDuration,
+                    previewPosition: _previewPosition,
+                    previewBars: _previewBars,
+                    onChanged: _onTextChanged,
+                    onSend: _send,
+                    onPickImage: _pickImage,
+                    onPickEmoji: _openEmojiPicker,
+                    onMicTap: _onMicTap,
+                    onHoldStart: _onHoldStart,
+                    onHoldMove: _onHoldMove,
+                    onHoldEnd: _onHoldEnd,
+                    onStopToPreview: _stopToPreview,
+                    onSendRecording: _stopAndSendRecording,
+                    onCancelRecording: _cancelRecording,
+                    onTogglePreviewPlay: _togglePreviewPlay,
+                    onSeekPreview: (val) {
+                      if (_previewDuration <= 0) return;
+                      _previewPlayer.seek(
+                        Duration(
+                          milliseconds: (val * _previewDuration * 1000).round(),
+                        ),
+                      );
+                    },
+                    onDiscardPreview: _discardPreview,
+                    onSendPreview: _sendPreview,
+                    surfaceColor: chatTheme.surfaceColor(isDark),
+                  ),
               ],
             ],
           ),
@@ -1548,19 +1832,267 @@ class _FullScreenImageViewer extends StatelessWidget {
   }
 }
 
+class _LockedRecordingSheet extends StatelessWidget {
+  final bool isDark;
+  final int recordSeconds;
+  final bool isPaused;
+  final List<double> amplitudes;
+  final VoidCallback onDelete;
+  final VoidCallback onTogglePause;
+  final VoidCallback onStopToPreview;
+  final VoidCallback onSend;
+
+  const _LockedRecordingSheet({
+    required this.isDark,
+    required this.recordSeconds,
+    required this.isPaused,
+    required this.amplitudes,
+    required this.onDelete,
+    required this.onTogglePause,
+    required this.onStopToPreview,
+    required this.onSend,
+  });
+
+  String _formatDuration(int totalSeconds) {
+    final mins = totalSeconds ~/ 60;
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sheetBg = AppColors.surface(isDark);
+    final pauseBg = AppColors.card(isDark);
+    final deleteBg = AppColors.error.withValues(alpha: isDark ? 0.16 : 0.10);
+    final waveColor = isPaused
+        ? AppColors.textHint(isDark)
+        : AppColors.primary.withValues(alpha: 0.85);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        18,
+        14,
+        18,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(
+            color: AppColors.gold.withValues(alpha: isDark ? 0.28 : 0.35),
+          ),
+        ),
+        boxShadow: [
+          AppColors.softShadow(opacity: isDark ? 0.42 : 0.14, blur: 20),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 36,
+            height: 4,
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: AppColors.border(isDark),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.card(isDark),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.border(isDark).withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              children: [
+                if (isPaused)
+                  const Icon(
+                    Icons.pause_circle_filled_rounded,
+                    color: AppColors.error,
+                    size: 20,
+                  )
+                else
+                  const _BlinkingMicIcon(color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  _formatDuration(recordSeconds),
+                  style: TextStyle(
+                    fontFamily: AppFonts.urbanistBold,
+                    fontSize: 16,
+                    color: AppColors.textPrimary(isDark),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: SizedBox(
+                    height: 26,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: amplitudes
+                          .map(
+                            (a) => Container(
+                              width: 3,
+                              height: (a * 24).clamp(3.0, 24.0),
+                              decoration: BoxDecoration(
+                                color: waveColor,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ),
+                if (isPaused) ...[
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.14),
+                      borderRadius: AppRadius.circular,
+                    ),
+                    child: const Text(
+                      'Paused',
+                      style: TextStyle(
+                        fontFamily: AppFonts.urbanistSemiBold,
+                        fontSize: 11,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              GestureDetector(
+                onTap: onDelete,
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    color: deleteBg,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.error.withValues(alpha: 0.30),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GestureDetector(
+                  onTap: onTogglePause,
+                  child: Container(
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: pauseBg,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: AppColors.border(isDark)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isPaused ? Icons.mic_rounded : Icons.pause_rounded,
+                          color: isPaused
+                              ? AppColors.primary
+                              : AppColors.textPrimary(isDark),
+                          size: 21,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isPaused ? 'Resume' : 'Pause',
+                          style: TextStyle(
+                            fontFamily: AppFonts.urbanistSemiBold,
+                            fontSize: 15,
+                            color: AppColors.textPrimary(isDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: onSend,
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.65),
+                    ),
+                    boxShadow: [
+                      AppColors.primaryGlow(opacity: 0.32, blur: 12),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.send_rounded,
+                    color: AppColors.onPrimary,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _InputBar extends StatelessWidget {
   final TextEditingController controller;
   final bool isDark;
   final bool isUploadingImage;
   final bool isRecording;
+  final bool isHoldRecording;
+  final bool isCancelling;
+  final double holdDragY;
   final int recordSeconds;
+  final List<double> liveAmplitudes;
+  final bool hasPreview;
+  final bool isPreviewPlaying;
+  final int previewDuration;
+  final Duration previewPosition;
+  final List<double> previewBars;
   final ValueChanged<String> onChanged;
   final VoidCallback onSend;
   final VoidCallback onPickImage;
   final VoidCallback onPickEmoji;
-  final VoidCallback onStartRecording;
-  final VoidCallback onCancelRecording;
+  final VoidCallback onMicTap;
+  final VoidCallback onHoldStart;
+  final ValueChanged<Offset> onHoldMove;
+  final VoidCallback onHoldEnd;
+  final VoidCallback onStopToPreview;
   final VoidCallback onSendRecording;
+  final VoidCallback onCancelRecording;
+  final VoidCallback onTogglePreviewPlay;
+  final ValueChanged<double> onSeekPreview;
+  final VoidCallback onDiscardPreview;
+  final VoidCallback onSendPreview;
   final Color surfaceColor;
 
   const _InputBar({
@@ -1568,14 +2100,31 @@ class _InputBar extends StatelessWidget {
     required this.isDark,
     required this.isUploadingImage,
     required this.isRecording,
+    required this.isHoldRecording,
+    required this.isCancelling,
+    required this.holdDragY,
     required this.recordSeconds,
+    required this.liveAmplitudes,
+    required this.hasPreview,
+    required this.isPreviewPlaying,
+    required this.previewDuration,
+    required this.previewPosition,
+    required this.previewBars,
     required this.onChanged,
     required this.onSend,
     required this.onPickImage,
     required this.onPickEmoji,
-    required this.onStartRecording,
-    required this.onCancelRecording,
+    required this.onMicTap,
+    required this.onHoldStart,
+    required this.onHoldMove,
+    required this.onHoldEnd,
+    required this.onStopToPreview,
     required this.onSendRecording,
+    required this.onCancelRecording,
+    required this.onTogglePreviewPlay,
+    required this.onSeekPreview,
+    required this.onDiscardPreview,
+    required this.onSendPreview,
     required this.surfaceColor,
   });
 
@@ -1587,24 +2136,127 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        10,
-        8,
-        10,
-        MediaQuery.of(context).padding.bottom + 8,
-      ),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+    if (hasPreview) {
+      final totalMs = previewDuration * 1000;
+      final progress =
+          totalMs > 0 ? (previewPosition.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
+      return Container(
+        padding: EdgeInsets.fromLTRB(
+          10,
+          8,
+          10,
+          MediaQuery.of(context).padding.bottom + 8,
+        ),
+        decoration: BoxDecoration(
+          color: surfaceColor,
+          border: Border(
+            top: BorderSide(
+              color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+            ),
           ),
         ),
-      ),
-      child: isRecording
-          ? Row(
-              children: [
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: onDiscardPreview,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.error,
+              ),
+            ),
+            GestureDetector(
+              onTap: onTogglePreviewPlay,
+              child: Container(
+                height: 38,
+                width: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                ),
+                child: Icon(
+                  isPreviewPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  color: AppColors.primary,
+                  size: 22,
+                ),
+              ),
+            ),
+            AppSpacing.w10,
+            Expanded(
+              child: VoiceWaveformProgress(
+                bars: previewBars.isNotEmpty
+                    ? previewBars
+                    : List<double>.filled(22, 0.35),
+                progress: progress,
+                activeColor: AppColors.primary,
+                inactiveColor: AppColors.primary.withValues(alpha: 0.28),
+                onSeek: onSeekPreview,
+              ),
+            ),
+            AppSpacing.w8,
+            AppText(
+              title: _formatRecordDuration(
+                isPreviewPlaying || previewPosition > Duration.zero
+                    ? previewPosition.inSeconds
+                    : previewDuration,
+              ),
+              fontFamily: AppFonts.urbanistSemiBold,
+              fontSize: AppFontSize.xs,
+              color: AppColors.textSecondary(isDark),
+            ),
+            AppSpacing.w8,
+            GestureDetector(
+              onTap: onSendPreview,
+              child: Container(
+                height: 44,
+                width: 44,
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGradient,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.65),
+                  ),
+                  boxShadow: [AppColors.primaryGlow(opacity: 0.3, blur: 10)],
+                ),
+                child: const Icon(
+                  Icons.send_rounded,
+                  color: AppColors.onPrimary,
+                  size: 18,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onHorizontalDragUpdate: (isRecording && !isHoldRecording)
+          ? (d) {
+              if (d.delta.dx < -12) onCancelRecording();
+            }
+          : null,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          10,
+          8,
+          10,
+          MediaQuery.of(context).padding.bottom + 8,
+        ),
+        decoration: BoxDecoration(
+          color: surfaceColor,
+          border: Border(
+            top: BorderSide(
+              color: AppColors.gold.withValues(alpha: isDark ? 0.20 : 0.28),
+            ),
+          ),
+        ),
+        child: Row(
+          children: [
+            if (isRecording) ...[
+              if (!isHoldRecording)
                 IconButton(
                   onPressed: onCancelRecording,
                   visualDensity: VisualDensity.compact,
@@ -1612,123 +2264,414 @@ class _InputBar extends StatelessWidget {
                     Icons.delete_outline_rounded,
                     color: AppColors.error,
                   ),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  height: 10,
-                  width: 10,
-                  decoration: const BoxDecoration(
-                    color: AppColors.error,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                AppSpacing.w8,
-                AppText(
-                  title: _formatRecordDuration(recordSeconds),
-                  fontFamily: AppFonts.urbanistBold,
-                  fontSize: AppFontSize.md,
-                  color: AppColors.textPrimary(isDark),
-                ),
-                AppSpacing.w10,
-                Expanded(
-                  child: AppText(
-                    title: 'Recording voice…',
-                    fontFamily: AppFonts.urbanistMed,
-                    fontSize: AppFontSize.sm,
-                    color: AppColors.textSecondary(isDark),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                AppSpacing.w8,
-                GestureDetector(
-                  onTap: onSendRecording,
-                  child: Container(
-                    height: 44,
-                    width: 44,
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGradient,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.65),
+                )
+              else ...[
+                const SizedBox(width: 6),
+                isCancelling
+                    ? const _AnimatedTrashIcon(
+                        isOpen: true,
+                        color: AppColors.error,
+                        size: 22,
+                      )
+                    : const _BlinkingMicIcon(
+                        color: AppColors.error,
+                        size: 22,
                       ),
-                      boxShadow: [AppColors.primaryGlow(opacity: 0.3, blur: 10)],
-                    ),
-                    child: const Icon(
-                      Icons.send_rounded,
-                      color: AppColors.onPrimary,
-                      size: 18,
-                    ),
+                AppSpacing.w8,
+              ],
+              AppText(
+                title: _formatRecordDuration(recordSeconds),
+                fontFamily: AppFonts.urbanistBold,
+                fontSize: AppFontSize.md,
+                color: AppColors.textPrimary(isDark),
+              ),
+              AppSpacing.w10,
+              Expanded(
+                child: isCancelling
+                    ? const AppText(
+                        title: 'Release to cancel',
+                        fontFamily: AppFonts.urbanistMed,
+                        fontSize: AppFontSize.sm,
+                        color: AppColors.error,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : (isHoldRecording
+                          ? Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 26),
+                                child: AppText(
+                                  title: '‹ Slide to cancel',
+                                  fontFamily: AppFonts.urbanistMed,
+                                  fontSize: AppFontSize.sm,
+                                  color: AppColors.textSecondary(isDark),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
+                          : SizedBox(
+                              height: 24,
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: liveAmplitudes
+                                    .map(
+                                      (a) => Container(
+                                        width: 3,
+                                        height: (a * 22).clamp(4.0, 22.0),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            )),
+              ),
+              if (!isHoldRecording) ...[
+                AppSpacing.w6,
+                IconButton(
+                  onPressed: onStopToPreview,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Stop & preview',
+                  icon: Icon(
+                    Icons.stop_circle_outlined,
+                    color: AppColors.primary,
+                    size: 26,
                   ),
                 ),
               ],
-            )
-          : Row(
-              children: [
-                IconButton(
-                  onPressed: isUploadingImage ? null : onPickImage,
-                  visualDensity: VisualDensity.compact,
-                  icon: isUploadingImage
-                      ? const SizedBox(
-                          height: 18,
-                          width: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          Icons.image_outlined,
-                          color: AppColors.textSecondary(isDark),
-                        ),
+            ] else ...[
+              IconButton(
+                onPressed: isUploadingImage ? null : onPickImage,
+                visualDensity: VisualDensity.compact,
+                icon: isUploadingImage
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.image_outlined,
+                        color: AppColors.textSecondary(isDark),
+                      ),
+              ),
+              IconButton(
+                onPressed: onPickEmoji,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: AppColors.textSecondary(isDark),
                 ),
-                IconButton(
-                  onPressed: onPickEmoji,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.emoji_emotions_outlined,
-                    color: AppColors.textSecondary(isDark),
-                  ),
+              ),
+              Expanded(
+                child: AppTextField(
+                  controller: controller,
+                  onChanged: onChanged,
+                  hintText: 'Message',
+                  maxLines: 1,
+                  autofocus: false,
                 ),
-                Expanded(
-                  child: AppTextField(
-                    controller: controller,
-                    onChanged: onChanged,
-                    hintText: 'Message',
-                    maxLines: 1,
-                    autofocus: false,
-                  ),
-                ),
-                AppSpacing.w8,
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: controller,
-                  builder: (context, value, _) {
-                    final hasText = value.text.trim().isNotEmpty;
+              ),
+            ],
+            AppSpacing.w8,
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final hasText = value.text.trim().isNotEmpty;
+                bool isMicPressed = false;
+                return StatefulBuilder(
+                  builder: (context, setMicState) {
+                    final enlargeMic =
+                        !hasText &&
+                        (isMicPressed || (isRecording && isHoldRecording));
                     return GestureDetector(
-                      onTap: hasText ? onSend : onStartRecording,
-                      onLongPress: hasText ? null : onStartRecording,
-                      child: Container(
-                        height: 44,
-                        width: 44,
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.gold.withValues(alpha: 0.65),
+                      onTap: hasText
+                          ? onSend
+                          : (isRecording
+                                ? (isHoldRecording ? null : onSendRecording)
+                                : onMicTap),
+                      onLongPressDown: hasText || isRecording
+                          ? null
+                          : (_) => setMicState(() => isMicPressed = true),
+                      onLongPressStart: hasText
+                          ? null
+                          : (_) {
+                              setMicState(() => isMicPressed = true);
+                              onHoldStart();
+                            },
+                      onLongPressMoveUpdate: hasText
+                          ? null
+                          : (details) =>
+                              onHoldMove(details.localOffsetFromOrigin),
+                      onLongPressEnd: hasText
+                          ? null
+                          : (_) {
+                              setMicState(() => isMicPressed = false);
+                              onHoldEnd();
+                            },
+                      onLongPressCancel: hasText
+                          ? null
+                          : () {
+                              setMicState(() => isMicPressed = false);
+                              if (isHoldRecording) onCancelRecording();
+                            },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          if (isRecording && isHoldRecording)
+                            Positioned(
+                              bottom: 62 + (-holdDragY * 0.25),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface(isDark),
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(
+                                    color: AppColors.border(isDark),
+                                  ),
+                                  boxShadow: [
+                                    AppColors.softShadow(
+                                      opacity: isDark ? 0.4 : 0.16,
+                                      blur: 12,
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 18,
+                                      color: holdDragY < -35
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary(isDark),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Icon(
+                                      Icons.keyboard_arrow_up_rounded,
+                                      size: 16,
+                                      color: AppColors.textSecondary(isDark),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          Transform.translate(
+                            offset: Offset(
+                              isCancelling ? -16 : (enlargeMic ? -8 : 0),
+                              holdDragY * 0.25,
+                            ),
+                            child: AnimatedScale(
+                              scale: enlargeMic ? 1.55 : 1.0,
+                              duration: const Duration(milliseconds: 110),
+                              curve: Curves.easeOutBack,
+                              child: Container(
+                                height: 44,
+                                width: 44,
+                                decoration: BoxDecoration(
+                                  gradient: isCancelling
+                                      ? const LinearGradient(
+                                          colors: [
+                                            AppColors.error,
+                                            AppColors.error,
+                                          ],
+                                        )
+                                      : AppColors.primaryGradient,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.gold.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                  ),
+                                  boxShadow: [
+                                    if (enlargeMic)
+                                      BoxShadow(
+                                        color: (isCancelling
+                                                ? AppColors.error
+                                                : AppColors.primary)
+                                            .withValues(alpha: 0.35),
+                                        blurRadius: 18,
+                                        spreadRadius: 4,
+                                      )
+                                    else
+                                      AppColors.primaryGlow(
+                                        opacity: 0.30,
+                                        blur: 10,
+                                      ),
+                                  ],
+                                ),
+                                child: isCancelling
+                                    ? const Center(
+                                        child: _AnimatedTrashIcon(
+                                          isOpen: true,
+                                          color: Colors.white,
+                                          size: 21,
+                                        ),
+                                      )
+                                    : Icon(
+                                        hasText ||
+                                                (isRecording &&
+                                                    !isHoldRecording)
+                                            ? Icons.send_rounded
+                                            : Icons.mic_rounded,
+                                        color: AppColors.onPrimary,
+                                        size: (hasText ||
+                                                (isRecording &&
+                                                    !isHoldRecording))
+                                            ? 18
+                                            : (enlargeMic ? 24 : 21),
+                                      ),
+                              ),
+                            ),
                           ),
-                          boxShadow: [
-                            AppColors.primaryGlow(opacity: 0.3, blur: 10),
-                          ],
-                        ),
-                        child: Icon(
-                          hasText ? Icons.send_rounded : Icons.mic_rounded,
-                          color: AppColors.onPrimary,
-                          size: hasText ? 18 : 21,
-                        ),
+                        ],
                       ),
                     );
                   },
-                ),
-              ],
+                );
+              },
             ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+class _BlinkingMicIcon extends StatefulWidget {
+  final Color color;
+  final double size;
+
+  const _BlinkingMicIcon({required this.color, this.size = 22});
+
+  @override
+  State<_BlinkingMicIcon> createState() => _BlinkingMicIconState();
+}
+
+class _BlinkingMicIconState extends State<_BlinkingMicIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 550),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.25, end: 1.0).animate(_controller),
+      child: Icon(Icons.mic_rounded, color: widget.color, size: widget.size),
+    );
+  }
+}
+
+class _AnimatedTrashIcon extends StatelessWidget {
+  final bool isOpen;
+  final Color color;
+  final double size;
+
+  const _AnimatedTrashIcon({
+    required this.isOpen,
+    required this.color,
+    this.size = 22,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: isOpen ? 1.0 : 0.0),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      builder: (context, t, _) {
+        return Transform.scale(
+          scale: 1.0 + (t * 0.14),
+          child: CustomPaint(
+            size: Size(size, size),
+            painter: _TrashPainter(color: color, openProgress: t),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TrashPainter extends CustomPainter {
+  final Color color;
+  final double openProgress;
+
+  const _TrashPainter({required this.color, required this.openProgress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.09
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Bin body
+    final body = Path()
+      ..moveTo(w * 0.24, h * 0.34)
+      ..lineTo(w * 0.30, h * 0.86)
+      ..quadraticBezierTo(w * 0.31, h * 0.90, w * 0.36, h * 0.90)
+      ..lineTo(w * 0.64, h * 0.90)
+      ..quadraticBezierTo(w * 0.69, h * 0.90, w * 0.70, h * 0.86)
+      ..lineTo(w * 0.76, h * 0.34);
+    canvas.drawPath(body, stroke);
+
+    // Inner ribs
+    canvas.drawLine(
+      Offset(w * 0.43, h * 0.47),
+      Offset(w * 0.45, h * 0.77),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.57, h * 0.47),
+      Offset(w * 0.55, h * 0.77),
+      stroke,
+    );
+
+    // Animated lid pivoting from left edge
+    canvas.save();
+    final pivot = Offset(w * 0.18, h * 0.27 - (openProgress * h * 0.08));
+    canvas.translate(pivot.dx, pivot.dy);
+    canvas.rotate(-0.62 * openProgress);
+    canvas.translate(-pivot.dx, -pivot.dy);
+
+    canvas.drawLine(
+      Offset(w * 0.17, h * 0.27),
+      Offset(w * 0.83, h * 0.27),
+      stroke,
+    );
+    final handle = Path()
+      ..moveTo(w * 0.38, h * 0.27)
+      ..lineTo(w * 0.41, h * 0.15)
+      ..lineTo(w * 0.59, h * 0.15)
+      ..lineTo(w * 0.62, h * 0.27);
+    canvas.drawPath(handle, stroke);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrashPainter oldDelegate) =>
+      oldDelegate.openProgress != openProgress || oldDelegate.color != color;
 }
 
 class _ImagePreviewScreen extends StatefulWidget {

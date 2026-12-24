@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Tracks which voice message ID is currently playing so only one plays at a time.
 final activeVoiceMessageIdProvider = StateProvider<int?>((ref) => null);
@@ -43,6 +46,16 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
   bool _isLoading = false;
   Duration _position = Duration.zero;
   late Duration _duration = Duration(seconds: widget.durationSeconds ?? 0);
+
+  late final List<double> _waveformBars = _generateBars(widget.messageId);
+
+  static List<double> _generateBars(int seed) {
+    final rng = math.Random(seed == 0 ? 42 : seed.abs());
+    return List<double>.generate(
+      28,
+      (i) => 0.25 + rng.nextDouble() * 0.75,
+    );
+  }
 
   @override
   void initState() {
@@ -99,10 +112,18 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
 
     try {
       final isRemote = widget.audioUrl.startsWith('http');
-      final source = isRemote
-          ? UrlSource(widget.audioUrl)
-          : DeviceFileSource(widget.audioUrl);
-      await _player.play(source);
+      if (!isRemote) {
+        await _player.play(DeviceFileSource(widget.audioUrl));
+        return;
+      }
+
+      final cachedFile = await _getOrDownloadAudio(widget.audioUrl);
+      if (!mounted) return;
+      if (cachedFile != null) {
+        await _player.play(DeviceFileSource(cachedFile.path));
+      } else {
+        await _player.play(UrlSource(widget.audioUrl));
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -111,6 +132,47 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
         });
       }
     }
+  }
+
+  Future<File?> _getOrDownloadAudio(String url) async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final cacheDir = Directory(
+        '${tempDir.path}${Platform.pathSeparator}voice_cache',
+      );
+      if (!await cacheDir.exists()) {
+        await cacheDir.create(recursive: true);
+      }
+
+      final uri = Uri.tryParse(url);
+      final ext = (uri?.pathSegments.isNotEmpty ?? false) &&
+              uri!.pathSegments.last.contains('.')
+          ? uri.pathSegments.last.split('.').last
+          : 'm4a';
+      final fileName = 'voice_${url.hashCode.abs()}.$ext';
+      final file = File('${cacheDir.path}${Platform.pathSeparator}$fileName');
+
+      if (await file.exists() && await file.length() > 0) {
+        return file;
+      }
+
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(Uri.parse(url));
+        final response = await request.close();
+        if (response.statusCode == 200) {
+          final bytes = await response.fold<List<int>>(
+            <int>[],
+            (prev, chunk) => prev..addAll(chunk),
+          );
+          await file.writeAsBytes(bytes, flush: true);
+          return file;
+        }
+      } finally {
+        client.close();
+      }
+    } catch (_) {}
+    return null;
   }
 
   String _formatDuration(Duration d) {
@@ -140,7 +202,7 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
         : AppColors.primary;
 
     return SizedBox(
-      width: 215,
+      width: 220,
       child: Row(
         children: [
           GestureDetector(
@@ -169,48 +231,35 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
                     ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 5.5,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 12,
-                    ),
-                    activeTrackColor: accentColor,
-                    inactiveTrackColor: accentColor.withValues(alpha: 0.28),
-                    thumbColor: accentColor,
-                  ),
-                  child: Slider(
-                    value: progress.clamp(0.0, 1.0),
-                    onChanged: totalMs > 0
-                        ? (val) {
-                            final target = Duration(
-                              milliseconds: (val * totalMs).round(),
-                            );
-                            _player.seek(target);
-                          }
-                        : null,
-                  ),
+                VoiceWaveformProgress(
+                  bars: _waveformBars,
+                  progress: progress.clamp(0.0, 1.0),
+                  activeColor: accentColor,
+                  inactiveColor: accentColor.withValues(alpha: 0.28),
+                  onSeek: totalMs > 0
+                      ? (val) {
+                          final target = Duration(
+                            milliseconds: (val * totalMs).round(),
+                          );
+                          _player.seek(target);
+                        }
+                      : null,
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    _isPlaying || _position > Duration.zero
-                        ? '${_formatDuration(_position)} / ${_formatDuration(_duration)}'
-                        : _formatDuration(_duration),
-                    style: TextStyle(
-                      fontFamily: AppFonts.urbanistMed,
-                      fontSize: 10.5,
-                      color: widget.metaColor,
-                    ),
+                const SizedBox(height: 5),
+                Text(
+                  _isPlaying || _position > Duration.zero
+                      ? '${_formatDuration(_position)} / ${_formatDuration(_duration)}'
+                      : _formatDuration(_duration),
+                  style: TextStyle(
+                    fontFamily: AppFonts.urbanistMed,
+                    fontSize: 10.5,
+                    color: widget.metaColor,
                   ),
                 ),
               ],
@@ -218,6 +267,65 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Interactive waveform progress bar used in both chat bubbles and recording preview.
+class VoiceWaveformProgress extends StatelessWidget {
+  final List<double> bars;
+  final double progress;
+  final Color activeColor;
+  final Color inactiveColor;
+  final ValueChanged<double>? onSeek;
+  final double height;
+
+  const VoiceWaveformProgress({
+    super.key,
+    required this.bars,
+    required this.progress,
+    required this.activeColor,
+    required this.inactiveColor,
+    this.onSeek,
+    this.height = 24,
+  });
+
+  void _handleTouch(Offset localPos, double width) {
+    if (onSeek == null || width <= 0) return;
+    onSeek!((localPos.dx / width).clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (details) => _handleTouch(details.localPosition, width),
+          onHorizontalDragUpdate: (details) =>
+              _handleTouch(details.localPosition, width),
+          child: SizedBox(
+            height: height,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: List.generate(bars.length, (i) {
+                final barProgress = (i + 1) / bars.length;
+                final isActive = barProgress <= progress && progress > 0;
+                return Container(
+                  width: 3,
+                  height: (bars[i].clamp(0.15, 1.0) * height),
+                  decoration: BoxDecoration(
+                    color: isActive ? activeColor : inactiveColor,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                );
+              }),
+            ),
+          ),
+        );
+      },
     );
   }
 }
