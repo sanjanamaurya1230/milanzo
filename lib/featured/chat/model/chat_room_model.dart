@@ -1,4 +1,5 @@
 import 'package:date_your_love/featured/call/model/video_call_log_model.dart';
+import 'package:date_your_love/featured/swipe/model/swipe_profile_model.dart';
 
 class ChatRoomUser {
   final int id;
@@ -13,6 +14,7 @@ class ChatRoomUser {
   final List<String> interests;
   final List<String> languages;
   final List<String> photos;
+  final Map<String, dynamic> rawJson;
 
   const ChatRoomUser({
     required this.id,
@@ -27,9 +29,91 @@ class ChatRoomUser {
     this.interests = const [],
     this.languages = const [],
     this.photos = const [],
+    this.rawJson = const {},
   });
 
   String? get avatarUrl => photos.isNotEmpty ? photos.first : null;
+
+  SwipeProfile toSwipeProfile({
+    bool isOnline = false,
+    bool isBlocked = false,
+    bool isReported = false,
+  }) {
+    if (rawJson.isNotEmpty) {
+      final parsed = SwipeProfile.fromJson(rawJson);
+      final resolvedPhotos = parsed.photos.isNotEmpty ? parsed.photos : photos;
+      final resolvedImage =
+          parsed.imageUrl.isNotEmpty ? parsed.imageUrl : (avatarUrl ?? '');
+      return SwipeProfile(
+        id: parsed.id.isNotEmpty ? parsed.id : id.toString(),
+        name: parsed.name.isNotEmpty
+            ? parsed.name
+            : (firstName.isNotEmpty ? firstName : 'Match'),
+        age: parsed.age > 0 ? parsed.age : (age ?? 0),
+        distance: parsed.distance,
+        bio: parsed.bio.isNotEmpty ? parsed.bio : (about ?? ''),
+        imageUrl: resolvedImage,
+        tag: parsed.tag,
+        relationshipGoal: parsed.relationshipGoal,
+        job: parsed.job,
+        heightLabel: parsed.heightLabel,
+        likesYou: parsed.likesYou,
+        photoCount: resolvedPhotos.isEmpty ? 1 : resolvedPhotos.length,
+        education: parsed.education,
+        communicationStyle: parsed.communicationStyle,
+        loveStyle: parsed.loveStyle,
+        zodiac: parsed.zodiac,
+        smokingHabit: parsed.smokingHabit,
+        drinkingHabit: parsed.drinkingHabit,
+        interests: parsed.interests.isNotEmpty ? parsed.interests : interests,
+        gender: parsed.gender.isNotEmpty ? parsed.gender : (gender ?? ''),
+        pronouns: parsed.pronouns,
+        interestedIn: parsed.interestedIn.isNotEmpty
+            ? parsed.interestedIn
+            : interestedIn,
+        heightCm: parsed.heightCm,
+        relationshipType: parsed.relationshipType,
+        openTo: parsed.openTo.isNotEmpty ? parsed.openTo : openTo,
+        moreAbout: parsed.moreAbout,
+        religion: parsed.religion,
+        familyPlan: parsed.familyPlan,
+        pets: parsed.pets,
+        prompt: parsed.prompt,
+        languages: parsed.languages.isNotEmpty ? parsed.languages : languages,
+        lifestyleWorkout: parsed.lifestyleWorkout,
+        diet: parsed.diet,
+        distancePreferred: parsed.distancePreferred,
+        photos: resolvedPhotos,
+        createdAt: parsed.createdAt,
+        updatedAt: parsed.updatedAt,
+        distanceKm: parsed.distanceKm,
+        isActive: parsed.isActive,
+        isOnline: isOnline,
+        isVerified: parsed.isVerified,
+        isBlocked: isBlocked,
+        isReported: isReported,
+      );
+    }
+
+    return SwipeProfile(
+      id: id.toString(),
+      name: firstName.isNotEmpty ? firstName : 'Match',
+      age: age ?? 0,
+      distance: null,
+      bio: about ?? '',
+      imageUrl: avatarUrl ?? '',
+      gender: gender ?? '',
+      interestedIn: interestedIn,
+      openTo: openTo,
+      interests: interests,
+      languages: languages,
+      photos: photos,
+      photoCount: photos.isEmpty ? 1 : photos.length,
+      isOnline: isOnline,
+      isBlocked: isBlocked,
+      isReported: isReported,
+    );
+  }
 
   factory ChatRoomUser.fromJson(Map<String, dynamic> json) {
     return ChatRoomUser(
@@ -45,6 +129,7 @@ class ChatRoomUser {
       interests: _stringList(json['interests']),
       languages: _stringList(json['languages']),
       photos: _stringList(json['images'] ?? json['photos']),
+      rawJson: Map<String, dynamic>.from(json),
     );
   }
   static List<String> _stringList(dynamic raw) {

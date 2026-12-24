@@ -4,6 +4,7 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
+import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/like/provider/block_user_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/profile_action_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
@@ -225,6 +226,11 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
     // provider, falling back to whatever the API told us on first load.
     final blockedIds = ref.watch(blockedUsersProvider);
     final reportedIds = ref.watch(reportedUsersProvider);
+    final presenceMap = ref.watch(presenceProvider);
+    final parsedUserId = int.tryParse(p.id);
+    final isOnline = parsedUserId != null && presenceMap.containsKey(parsedUserId)
+        ? presenceMap[parsedUserId]!
+        : p.isOnline;
     final isBlocked = p.isBlocked || blockedIds.contains(p.id);
     final isReported = p.isReported || reportedIds.contains(p.id);
 
@@ -268,6 +274,8 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
         (p.lifestyleWorkout != null && p.lifestyleWorkout!.isNotEmpty) ||
         (p.diet != null && p.diet!.isNotEmpty);
 
+    final relationshipGoal = _formatRelationshipGoal(p.relationshipGoal);
+
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
       body: SafeArea(
@@ -287,59 +295,31 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                   PhotoSlider(
                     profile: p,
                     photos: photos,
+                    isOnline: isOnline,
                     onMore: () => _openMoreSheet(
                       isDark,
                       isBlocked: isBlocked,
                       isReported: isReported,
                     ),
                   ),
-                  Transform.translate(
-                    offset: const Offset(0, -26),
-                    child: _LookingForCard(
-                      isDark: isDark,
-                      value: _formatRelationshipGoal(p.relationshipGoal),
+                  if (relationshipGoal.isNotEmpty)
+                    Transform.translate(
+                      offset: const Offset(0, -26),
+                      child: _LookingForCard(
+                        isDark: isDark,
+                        value: relationshipGoal,
+                      ),
                     ),
-                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      relationshipGoal.isEmpty ? 16 : 0,
+                      16,
+                      16,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (p.isOnline) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF22C55E)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: AppRadius.circular,
-                              border: Border.all(
-                                color: const Color(0xFF22C55E)
-                                    .withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.circle,
-                                  size: 8,
-                                  color: Color(0xFF22C55E),
-                                ),
-                                AppSpacing.w6,
-                                AppText(
-                                  title: 'Online Now',
-                                  fontFamily: AppFonts.urbanistBold,
-                                  fontSize: AppFontSize.xs,
-                                  color: Color(0xFF22C55E),
-                                ),
-                              ],
-                            ),
-                          ),
-                          AppSpacing.h14,
-                        ],
                         if (p.bio.isNotEmpty) ...[
                           _AboutMeCard(
                             isDark: isDark,
@@ -954,16 +934,18 @@ class _HeaderBar extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                AppSpacing.w8,
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: AppText(
-                    title: '${profile.age}',
-                    fontFamily: AppFonts.urbanistMed,
-                    fontSize: AppFontSize.xl,
-                    color: AppColors.textSecondary(isDark),
+                if (profile.age > 0) ...[
+                  AppSpacing.w8,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: AppText(
+                      title: '${profile.age}',
+                      fontFamily: AppFonts.urbanistMed,
+                      fontSize: AppFontSize.xl,
+                      color: AppColors.textSecondary(isDark),
+                    ),
                   ),
-                ),
+                ],
                 if (profile.isVerified) ...[
                   AppSpacing.w6,
                   const Padding(

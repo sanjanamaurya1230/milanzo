@@ -19,6 +19,7 @@ import 'package:date_your_love/featured/chat/widgets/chat_theme_picker_sheet.dar
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/profile_action_provider.dart';
+import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
 import 'package:date_your_love/shared/textfield/app_textfield.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
@@ -528,8 +529,41 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           },
         ),
         titleSpacing: 0,
-        title: Row(
-          children: [
+        title: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            final profile = otherUser.toSwipeProfile(
+              isOnline: isOnline && !isBlocked && !isBlockedByOther,
+              isBlocked: isBlocked,
+              isReported: liveRoom.isReported,
+            );
+            Navigator.of(context).push(
+              PageRouteBuilder(
+                transitionDuration: const Duration(milliseconds: 380),
+                reverseTransitionDuration: const Duration(milliseconds: 320),
+                pageBuilder: (context, animation, secondaryAnimation) =>
+                    ProfileDetailScreen(profile: profile),
+                transitionsBuilder:
+                    (context, animation, secondaryAnimation, child) {
+                      final curved = CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutQuint,
+                      );
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 1),
+                          end: Offset.zero,
+                        ).animate(curved),
+                        child: child,
+                      );
+                    },
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Row(
+              children: [
             Stack(
               children: [
                 Container(
@@ -599,19 +633,23 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                               ? 'Blocked you'
                               : (_otherIsTyping
                                     ? 'typing…'
-                                    : (isOnline ? 'Online' : ''))),
+                                    : (isOnline ? 'Online' : 'Offline'))),
                     fontFamily: AppFonts.urbanistMed,
                     fontSize: AppFontSize.xs,
-                    color: isBlocked
+                    color: isBlocked || isBlockedByOther
                         ? AppColors.textHint(isDark)
                         : (_otherIsTyping
                               ? AppColors.primary
-                              : Colors.greenAccent.shade700),
+                              : (isOnline
+                                    ? Colors.greenAccent.shade700
+                                    : AppColors.textHint(isDark))),
                   ),
                 ],
               ),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
         actions: [
           IconButton(

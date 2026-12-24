@@ -1,17 +1,21 @@
 import 'package:date_your_love/core/constant/app_dimensions.dart';
+import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
+import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
 
 class PhotoSlider extends StatefulWidget {
   final SwipeProfile profile;
   final List<String> photos;
   final VoidCallback onMore;
+  final bool? isOnline;
   const PhotoSlider({
     super.key,
     required this.profile,
     required this.photos,
     required this.onMore,
+    this.isOnline,
   });
 
   @override
@@ -124,6 +128,13 @@ class _PhotoSliderState extends State<PhotoSlider> {
               ),
             ),
             Positioned(
+              left: 14,
+              top: 28,
+              child: _OnlineStatusBadge(
+                isOnline: widget.isOnline ?? widget.profile.isOnline,
+              ),
+            ),
+            Positioned(
               right: 14,
               top: 26,
               child: GestureDetector(
@@ -150,6 +161,47 @@ class _PhotoSliderState extends State<PhotoSlider> {
             // ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OnlineStatusBadge extends StatelessWidget {
+  final bool isOnline;
+  const _OnlineStatusBadge({required this.isOnline});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: AppRadius.circular,
+        border: Border.all(
+          color: isOnline
+              ? const Color(0xFF22C55E).withValues(alpha: 0.65)
+              : Colors.white.withValues(alpha: 0.22),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            height: 7,
+            width: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isOnline ? const Color(0xFF22C55E) : Colors.white54,
+            ),
+          ),
+          AppSpacing.w6,
+          AppText(
+            title: isOnline ? 'Online' : 'Offline',
+            fontFamily: AppFonts.urbanistSemiBold,
+            fontSize: AppFontSize.xs,
+            color: Colors.white,
+          ),
+        ],
       ),
     );
   }
