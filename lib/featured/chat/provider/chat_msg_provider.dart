@@ -8,6 +8,7 @@ import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart'
 import 'package:date_your_love/featured/chat/provider/current_chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/repository/chat_repo.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
+import 'package:date_your_love/services/notification_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum ChatSendResult { success, needsSubscription, error }
@@ -67,6 +68,8 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
   StreamSubscription<Map<String, dynamic>>? _roomUpdateSub;
   int _tempIdCounter = -1;
   final Map<int, String> _pendingStatusUpdates = {};
+  late final NotificationService _notifService =
+      ref.read(notificationServiceProvider);
 
   ChatMessagesNotifier(this.ref, this.roomId, this.otherUserId)
       : super(const AsyncValue.loading()) {
@@ -420,16 +423,24 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
 
   void _markIncomingAsSeen(List<ChatMessage> messages) {
     final repo = ref.read(chatRepositoryProvider);
+    var markedAny = false;
     for (final m in messages) {
       if (m.senderId == otherUserId && !m.isSeen && m.id > 0) {
         repo.markSeen(m.id).catchError((_) {});
+        markedAny = true;
       }
+    }
+    if (markedAny && roomId.isNotEmpty) {
+      _notifService.clearRoomNotifications(roomId);
     }
   }
 
   void _markSingleSeen(int messageId) {
     if (messageId <= 0) return;
     ref.read(chatRepositoryProvider).markSeen(messageId).catchError((_) {});
+    if (roomId.isNotEmpty) {
+      _notifService.clearRoomNotifications(roomId);
+    }
   }
 
   @override

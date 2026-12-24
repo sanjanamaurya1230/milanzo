@@ -23,6 +23,7 @@ import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/profile_action_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/profile_detail_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/swipe_prompt_sheet.dart';
+import 'package:date_your_love/services/notification_service.dart';
 import 'package:date_your_love/shared/textfield/app_textfield.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
 import 'package:flutter/material.dart';
@@ -104,6 +105,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   List<double> _previewBars = const [];
   bool _isPreviewPlaying = false;
   Duration _previewPosition = Duration.zero;
+  late final NotificationService _notifService;
 
   late final ChatRoomKey _key = (
     roomId: widget.args.roomId,
@@ -113,6 +115,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   @override
   void initState() {
     super.initState();
+    _notifService = ref.read(notificationServiceProvider);
     _scrollController.addListener(_onScroll);
     _previewStateSub = _previewPlayer.onPlayerStateChanged.listen((s) {
       if (!mounted) return;
@@ -133,6 +136,11 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       if (!mounted) return;
       ref.read(currentOpenChatRoomIdProvider.notifier).state =
           widget.args.roomId;
+      _notifService.activeRoomId = widget.args.roomId;
+      _notifService.clearRoomNotifications(
+        widget.args.roomId,
+        senderName: widget.args.otherUser.firstName,
+      );
       _listenTyping();
     });
   }
@@ -790,6 +798,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   @override
   void dispose() {
+    if (_notifService.activeRoomId == widget.args.roomId) {
+      _notifService.activeRoomId = null;
+    }
     _typingSub?.cancel();
     _typingClearTimer?.cancel();
     _typingEmitCooldown?.cancel();

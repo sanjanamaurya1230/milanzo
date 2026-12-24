@@ -81,6 +81,7 @@ class NotificationService {
   StreamController<Map<String, dynamic>>.broadcast();
 
   bool _initialized = false;
+  String? activeRoomId;
 
   Future<String?> init() async {
     if (_initialized) return getToken();
@@ -161,11 +162,19 @@ class NotificationService {
     final notification = message.notification;
     if (notification == null) return;
 
+    final roomId = message.data['roomId']?.toString();
+    if (roomId != null && roomId.isNotEmpty && roomId == activeRoomId) {
+      return;
+    }
+
+    final notificationId =
+        (roomId != null && roomId.isNotEmpty) ? roomId.hashCode : notification.hashCode;
+
     _localNotifications.show(
-      id: notification.hashCode,
+      id: notificationId,
       title: notification.title,
       body: notification.body,
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
           _channelName,
@@ -174,8 +183,9 @@ class NotificationService {
           priority: Priority.high,
           playSound: true,
           icon: '@mipmap/ic_launcher',
+          tag: (roomId != null && roomId.isNotEmpty) ? roomId : null,
         ),
-        iOS: DarwinNotificationDetails(
+        iOS: const DarwinNotificationDetails(
           presentAlert: true,
           presentBadge: true,
           presentSound: true,
@@ -183,6 +193,39 @@ class NotificationService {
       ),
       payload: message.data.isNotEmpty ? jsonEncode(message.data) : null,
     );
+  }
+
+  /// Clears tray notifications belonging to [roomId] (and optionally matching
+  /// [senderName] for background FCM notifications) without touching other chats.
+  Future<void> clearRoomNotifications(
+    String roomId, {
+    String? senderName,
+  }) async {
+    if (roomId.isEmpty) return;
+    try {
+      await _localNotifications.cancel(id: roomId.hashCode);
+      await _localNotifications.cancel(id: roomId.hashCode, tag: roomId);
+
+      final androidPlugin = _localNotifications
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        final active = await androidPlugin.getActiveNotifications();
+        final normalizedSender = senderName?.trim().toLowerCase() ?? '';
+        for (final n in active) {
+          final id = n.id;
+          if (id == null) continue;
+          final matchesTag = n.tag == roomId;
+          final matchesTitle = normalizedSender.isNotEmpty &&
+              (n.title ?? '').toLowerCase().contains(normalizedSender);
+          if (matchesTag || matchesTitle) {
+            await _localNotifications.cancel(id: id, tag: n.tag);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Failed to clear room notifications: $e');
+    }
   }
 
   Future<String?> getToken() async {
