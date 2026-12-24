@@ -22,6 +22,7 @@ class ApiEndpoints {
   static const String chatMessagesApiEndPoint = 'chat/messages';
   static const String chatSendApiEndPoint = 'chat/send';
   static const String chatUploadImageApiEndPoint = 'chat/upload-image';
+  static const String chatUploadAudioApiEndPoint = 'chat/upload-audio';
   static const String chatDeliveredApiEndPoint = 'chat/delivered';
   static const String chatSeenApiEndPoint = 'chat/seen';
 

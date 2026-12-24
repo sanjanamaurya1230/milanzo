@@ -193,10 +193,13 @@ class ChatRoom {
     DateTime? at;
     if (lastMsgJson != null) {
       final imageUrl = lastMsgJson['image_url'] as String?;
+      final audioUrl = lastMsgJson['audio_url'] as String?;
       final text = lastMsgJson['message'] as String?;
       preview = (imageUrl != null && imageUrl.isNotEmpty)
           ? '📷 Photo'
-          : (text ?? '');
+          : (audioUrl != null && audioUrl.isNotEmpty)
+              ? '🎤 Voice message'
+              : (text ?? '');
       at = _parseDate(lastMsgJson['created_at']);
     }
 

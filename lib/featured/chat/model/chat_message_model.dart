@@ -8,6 +8,8 @@ class ChatMessage {
   final int receiverId;
   final String? message;
   final String? imageUrl;
+  final String? audioUrl;
+  final int? audioDuration;
   final bool isDelivered;
   final bool isSeen;
   final DateTime? createdAt;
@@ -23,6 +25,8 @@ class ChatMessage {
     required this.receiverId,
     this.message,
     this.imageUrl,
+    this.audioUrl,
+    this.audioDuration,
     this.isDelivered = false,
     this.isSeen = false,
     this.createdAt,
@@ -40,6 +44,8 @@ class ChatMessage {
       receiverId: (json['receiver_id'] as num?)?.toInt() ?? 0,
       message: json['message'] as String?,
       imageUrl: json['image_url'] as String?,
+      audioUrl: json['audio_url'] as String?,
+      audioDuration: (json['audio_duration'] as num?)?.toInt(),
       isDelivered: _asBool(json['is_delivered']),
       isSeen: _asBool(json['is_seen']),
       createdAt: _parseDate(json['created_at']),
@@ -49,6 +55,8 @@ class ChatMessage {
 
   ChatMessage copyWith({
     int? id,
+    String? audioUrl,
+    int? audioDuration,
     bool? isDelivered,
     bool? isSeen,
     bool? isSending,
@@ -61,6 +69,8 @@ class ChatMessage {
       receiverId: receiverId,
       message: message,
       imageUrl: imageUrl,
+      audioUrl: audioUrl ?? this.audioUrl,
+      audioDuration: audioDuration ?? this.audioDuration,
       isDelivered: isDelivered ?? this.isDelivered,
       isSeen: isSeen ?? this.isSeen,
       createdAt: createdAt,

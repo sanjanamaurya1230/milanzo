@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/featured/call/model/video_call_log_model.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
@@ -173,7 +174,8 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
           m.isSending &&
           m.senderId == myId &&
           m.message == incoming.message &&
-          m.imageUrl == incoming.imageUrl
+          m.imageUrl == incoming.imageUrl &&
+          m.audioUrl == incoming.audioUrl
       );
       if (pendingIdx != -1) {
         updated[pendingIdx] = incoming.copyWith(isSending: false);
@@ -321,6 +323,80 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
       final preview =
           (imageUrl != null && imageUrl.isNotEmpty) ? '📷 Photo' : (trimmed ?? '');
       ref.read(chatRoomsProvider.notifier).markSentMessage(roomId, preview);
+      return ChatSendResult.success;
+    } on ChatSendForbiddenException {
+      ref.read(profileProvider.notifier).markFreeMessagesExhausted();
+      _markFailed(tempId);
+      return ChatSendResult.needsSubscription;
+    } catch (_) {
+      _markFailed(tempId);
+      return ChatSendResult.error;
+    }
+  }
+
+  Future<ChatSendResult> sendVoiceMessage({
+    required File file,
+    required int durationSeconds,
+  }) async {
+    final current = state.asData?.value;
+    if (current == null) return ChatSendResult.error;
+
+    final tempId = _tempIdCounter--;
+    final myId = int.tryParse(LocalStorage.getUserId() ?? '') ?? 0;
+    final optimistic = ChatMessage(
+      id: tempId,
+      roomId: roomId,
+      senderId: myId,
+      receiverId: otherUserId,
+      audioUrl: file.path,
+      audioDuration: durationSeconds,
+      isDelivered: false,
+      isSeen: false,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      isSending: true,
+      failed: false,
+    );
+
+    _commit(current.copyWith(messages: [...current.messages, optimistic]));
+
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      final uploadedUrl = await repo.uploadAudio(file);
+      if (uploadedUrl.isEmpty) {
+        _markFailed(tempId);
+        return ChatSendResult.error;
+      }
+
+      final result = await repo.sendMessage(
+        roomId: roomId.isEmpty ? null : roomId,
+        receiverId: otherUserId,
+        audioUrl: uploadedUrl,
+        audioDuration: durationSeconds,
+      );
+
+      final pendingStatus = _pendingStatusUpdates.remove(result.messageId);
+
+      final afterSend = state.asData?.value;
+      if (afterSend != null) {
+        final replaced = afterSend.messages.map((m) {
+          if (m.id != tempId) return m;
+          return m.copyWith(
+            id: result.messageId,
+            audioUrl: uploadedUrl,
+            isSending: false,
+            isDelivered: result.delivered || pendingStatus != null,
+            isSeen: pendingStatus == 'seen',
+            failed: false,
+          );
+        }).toList();
+        _commit(afterSend.copyWith(messages: replaced));
+      }
+
+      ref.read(profileProvider.notifier).decrementFreeMessages();
+      ref
+          .read(chatRoomsProvider.notifier)
+          .markSentMessage(roomId, '🎤 Voice message');
       return ChatSendResult.success;
     } on ChatSendForbiddenException {
       ref.read(profileProvider.notifier).markFreeMessagesExhausted();

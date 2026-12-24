@@ -16,6 +16,7 @@ import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart'
 import 'package:date_your_love/featured/chat/provider/current_chat_room_provider.dart';
 import 'package:date_your_love/featured/chat/provider/presence_provider.dart';
 import 'package:date_your_love/featured/chat/widgets/chat_theme_picker_sheet.dart';
+import 'package:date_your_love/featured/chat/widgets/voice_message_bubble.dart';
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/profile_action_provider.dart';
@@ -27,6 +28,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 class ChatRoomRouteArgs {
   final String roomId;
@@ -73,12 +76,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   final _picker = ImagePicker();
+  final AudioRecorder _recorder = AudioRecorder();
 
   StreamSubscription<Map<String, dynamic>>? _typingSub;
   Timer? _typingClearTimer;
   Timer? _typingEmitCooldown;
+  Timer? _recordTimer;
   bool _otherIsTyping = false;
   bool _isUploadingImage = false;
+  bool _isRecording = false;
+  int _recordSeconds = 0;
 
   late final ChatRoomKey _key = (
     roomId: widget.args.roomId,
@@ -435,11 +442,115 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     );
   }
 
+  Future<void> _startRecording() async {
+    if (_isRecording) return;
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Microphone permission is required to record voice'),
+          ),
+        );
+        return;
+      }
+
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}${Platform.pathSeparator}voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000),
+        path: path,
+      );
+
+      _recordTimer?.cancel();
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+      });
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() => _recordSeconds++);
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isRecording = false);
+      }
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    try {
+      final path = await _recorder.stop();
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+    }
+  }
+
+  Future<void> _stopAndSendRecording() async {
+    if (!_isRecording) return;
+    final duration = _recordSeconds;
+    _recordTimer?.cancel();
+    _recordTimer = null;
+
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _isRecording = false;
+        _recordSeconds = 0;
+      });
+    }
+
+    if (path == null || duration < 1) {
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete().catchError((_) => file);
+      }
+      if (mounted && duration < 1) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hold longer to record a voice message')),
+        );
+      }
+      return;
+    }
+
+    final file = File(path);
+    if (!await file.exists()) return;
+
+    final result = await ref
+        .read(chatMessagesProvider(_key).notifier)
+        .sendVoiceMessage(file: file, durationSeconds: duration);
+    if (!mounted) return;
+    if (result == ChatSendResult.needsSubscription) {
+      showSubscriptionPromptSheet(context, isSuperlike: false);
+    }
+    _scrollToBottom();
+  }
+
   @override
   void dispose() {
     _typingSub?.cancel();
     _typingClearTimer?.cancel();
     _typingEmitCooldown?.cancel();
+    _recordTimer?.cancel();
+    _recorder.dispose();
     _scrollController.dispose();
     _textController.dispose();
     super.dispose();
@@ -930,10 +1041,15 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                   controller: _textController,
                   isDark: isDark,
                   isUploadingImage: _isUploadingImage,
+                  isRecording: _isRecording,
+                  recordSeconds: _recordSeconds,
                   onChanged: _onTextChanged,
                   onSend: _send,
                   onPickImage: _pickImage,
                   onPickEmoji: _openEmojiPicker,
+                  onStartRecording: _startRecording,
+                  onCancelRecording: _cancelRecording,
+                  onSendRecording: _stopAndSendRecording,
                   surfaceColor: chatTheme.surfaceColor(isDark),
                 ),
               ],
@@ -1307,8 +1423,19 @@ class _MessageBubble extends StatelessWidget {
                   ),
                 ),
               ),
+            if (message.audioUrl != null && message.audioUrl!.isNotEmpty)
+              VoiceMessageBubble(
+                messageId: message.id,
+                audioUrl: message.audioUrl!,
+                durationSeconds: message.audioDuration,
+                isMine: isMine,
+                isDark: isDark,
+                textColor: textColor,
+                metaColor: metaColor,
+              ),
             if (message.message != null && message.message!.isNotEmpty) ...[
-              if (message.imageUrl != null && message.imageUrl!.isNotEmpty)
+              if ((message.imageUrl != null && message.imageUrl!.isNotEmpty) ||
+                  (message.audioUrl != null && message.audioUrl!.isNotEmpty))
                 const SizedBox(height: 6),
               Text(
                 message.message!,
@@ -1425,22 +1552,38 @@ class _InputBar extends StatelessWidget {
   final TextEditingController controller;
   final bool isDark;
   final bool isUploadingImage;
+  final bool isRecording;
+  final int recordSeconds;
   final ValueChanged<String> onChanged;
   final VoidCallback onSend;
   final VoidCallback onPickImage;
   final VoidCallback onPickEmoji;
+  final VoidCallback onStartRecording;
+  final VoidCallback onCancelRecording;
+  final VoidCallback onSendRecording;
   final Color surfaceColor;
 
   const _InputBar({
     required this.controller,
     required this.isDark,
     required this.isUploadingImage,
+    required this.isRecording,
+    required this.recordSeconds,
     required this.onChanged,
     required this.onSend,
     required this.onPickImage,
     required this.onPickEmoji,
+    required this.onStartRecording,
+    required this.onCancelRecording,
+    required this.onSendRecording,
     required this.surfaceColor,
   });
+
+  String _formatRecordDuration(int totalSeconds) {
+    final mins = totalSeconds ~/ 60;
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1459,62 +1602,131 @@ class _InputBar extends StatelessWidget {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: isUploadingImage ? null : onPickImage,
-            visualDensity: VisualDensity.compact,
-            icon: isUploadingImage
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    Icons.image_outlined,
+      child: isRecording
+          ? Row(
+              children: [
+                IconButton(
+                  onPressed: onCancelRecording,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  height: 10,
+                  width: 10,
+                  decoration: const BoxDecoration(
+                    color: AppColors.error,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                AppSpacing.w8,
+                AppText(
+                  title: _formatRecordDuration(recordSeconds),
+                  fontFamily: AppFonts.urbanistBold,
+                  fontSize: AppFontSize.md,
+                  color: AppColors.textPrimary(isDark),
+                ),
+                AppSpacing.w10,
+                Expanded(
+                  child: AppText(
+                    title: 'Recording voice…',
+                    fontFamily: AppFonts.urbanistMed,
+                    fontSize: AppFontSize.sm,
+                    color: AppColors.textSecondary(isDark),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                AppSpacing.w8,
+                GestureDetector(
+                  onTap: onSendRecording,
+                  child: Container(
+                    height: 44,
+                    width: 44,
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.gold.withValues(alpha: 0.65),
+                      ),
+                      boxShadow: [AppColors.primaryGlow(opacity: 0.3, blur: 10)],
+                    ),
+                    child: const Icon(
+                      Icons.send_rounded,
+                      color: AppColors.onPrimary,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                IconButton(
+                  onPressed: isUploadingImage ? null : onPickImage,
+                  visualDensity: VisualDensity.compact,
+                  icon: isUploadingImage
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          Icons.image_outlined,
+                          color: AppColors.textSecondary(isDark),
+                        ),
+                ),
+                IconButton(
+                  onPressed: onPickEmoji,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    Icons.emoji_emotions_outlined,
                     color: AppColors.textSecondary(isDark),
                   ),
-          ),
-          IconButton(
-            onPressed: onPickEmoji,
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.emoji_emotions_outlined,
-              color: AppColors.textSecondary(isDark),
-            ),
-          ),
-          Expanded(
-            child: AppTextField(
-              controller: controller,
-              onChanged: onChanged,
-              hintText: 'Message',
-              maxLines: 1,
-              autofocus: false,
-            ),
-          ),
-          AppSpacing.w8,
-          GestureDetector(
-            onTap: onSend,
-            child: Container(
-              height: 44,
-              width: 44,
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.gold.withValues(alpha: 0.65),
                 ),
-                boxShadow: [AppColors.primaryGlow(opacity: 0.3, blur: 10)],
-              ),
-              child: const Icon(
-                Icons.send_rounded,
-                color: AppColors.onPrimary,
-                size: 18,
-              ),
+                Expanded(
+                  child: AppTextField(
+                    controller: controller,
+                    onChanged: onChanged,
+                    hintText: 'Message',
+                    maxLines: 1,
+                    autofocus: false,
+                  ),
+                ),
+                AppSpacing.w8,
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) {
+                    final hasText = value.text.trim().isNotEmpty;
+                    return GestureDetector(
+                      onTap: hasText ? onSend : onStartRecording,
+                      onLongPress: hasText ? null : onStartRecording,
+                      child: Container(
+                        height: 44,
+                        width: 44,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGradient,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.65),
+                          ),
+                          boxShadow: [
+                            AppColors.primaryGlow(opacity: 0.3, blur: 10),
+                          ],
+                        ),
+                        child: Icon(
+                          hasText ? Icons.send_rounded : Icons.mic_rounded,
+                          color: AppColors.onPrimary,
+                          size: hasText ? 18 : 21,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }

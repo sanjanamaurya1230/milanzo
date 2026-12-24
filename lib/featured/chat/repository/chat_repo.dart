@@ -42,6 +42,8 @@ class ChatRepository {
     required int receiverId,
     String? message,
     String? imageUrl,
+    String? audioUrl,
+    int? audioDuration,
   }) async {
     try {
       final response = await _client.post(
@@ -51,6 +53,8 @@ class ChatRepository {
           'receiverId': receiverId,
           if (message != null && message.isNotEmpty) 'message': message,
           if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
+          if (audioUrl != null && audioUrl.isNotEmpty) 'audio_url': audioUrl,
+          'audio_duration': ?audioDuration,
         },
       );
       return SendMessageResult.fromJson(response.data as Map<String, dynamic>);
@@ -78,6 +82,22 @@ class ChatRepository {
     );
     final data = response.data as Map<String, dynamic>;
     return (data['full_url'] ?? data['image_url'] ?? '') as String;
+  }
+
+  Future<String> uploadAudio(File file) async {
+    final formData = FormData.fromMap({
+      'audio': await MultipartFile.fromFile(
+        file.path,
+        filename: file.path.split(Platform.pathSeparator).last,
+      ),
+    });
+    final response = await _client.post(
+      ApiEndpoints.chatUploadAudioApiEndPoint,
+      data: formData,
+      isFormData: true,
+    );
+    final data = response.data as Map<String, dynamic>;
+    return (data['full_url'] ?? data['audio_url'] ?? '') as String;
   }
 
   Future<void> markDelivered(int messageId) async {
