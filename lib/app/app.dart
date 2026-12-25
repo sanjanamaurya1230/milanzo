@@ -5,6 +5,7 @@ import 'package:date_your_love/core/network/network_checker_service.dart';
 import 'package:date_your_love/core/routes/app_router.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/widgets/force_update_overlay.dart';
+import 'package:date_your_love/core/widgets/maintenance_overlay.dart';
 import 'package:date_your_love/core/widgets/network_issue_overlay.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart'; // ChatRoomUser lives here — adjust if different
@@ -100,6 +101,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
               children: [
                 ?child,
                 const NetworkIssueOverlay(),
+                const MaintenanceOverlay(),
                 const ForceUpdateOverlay(),
               ],
             );

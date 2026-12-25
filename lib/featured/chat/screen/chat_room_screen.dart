@@ -7,6 +7,8 @@ import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 // import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
+import 'package:date_your_love/core/utils/app_utils.dart';
+import 'package:date_your_love/core/utils/logger.dart';
 import 'package:date_your_love/featured/call/model/video_call_log_model.dart';
 // import 'package:date_your_love/featured/call/provider/call_provider.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
@@ -76,6 +78,8 @@ class ChatRoomScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
+  static const int _maxVoiceSeconds = 60;
+
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   final _picker = ImagePicker();
@@ -89,6 +93,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   Timer? _typingClearTimer;
   Timer? _typingEmitCooldown;
   Timer? _recordTimer;
+  final Stopwatch _recordStopwatch = Stopwatch();
   bool _otherIsTyping = false;
   bool _isUploadingImage = false;
   bool _isRecording = false;
@@ -199,6 +204,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
     _textController.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
 
     _typingEmitCooldown?.cancel();
     _typingEmitCooldown = null;
@@ -333,6 +339,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   }
 
   Future<void> _sendPickedImage(File file, String caption) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isUploadingImage = true);
     _textController.clear();
     try {
@@ -354,11 +361,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       _scrollToBottom();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Couldn\'t send image. Please try again.'),
-          ),
-        );
+        AppToast.error(context, 'Couldn\'t send image. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -439,10 +442,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       ref.invalidate(likesProvider);
     } else {
       final error = ref.read(profileActionsProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Could not block user. Please try again.'),
-        ),
+      AppToast.error(
+        context,
+        error ?? 'Could not block user. Please try again.',
       );
     }
   }
@@ -461,10 +463,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       ref.invalidate(likesProvider);
     } else {
       final error = ref.read(profileActionsProvider).errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(error ?? 'Could not unblock user. Please try again.'),
-        ),
+      AppToast.error(
+        context,
+        error ?? 'Could not unblock user. Please try again.',
       );
     }
   }
@@ -473,12 +474,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final otherUser = widget.args.otherUser;
 
     ref.read(chatRoomsProvider.notifier).updateReportStatus(otherUser.id, true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Report submitted. Thanks for keeping the community safe.',
-        ),
-      ),
+    AppToast.success(
+      context,
+      'Report submitted. Thanks for keeping the community safe.',
     );
   }
 
@@ -526,18 +524,43 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     });
   }
 
+  void _startRecordTimer() {
+    _recordTimer?.cancel();
+    _recordTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (!mounted) return;
+      final next = _recordStopwatch.elapsed.inSeconds;
+      if (next != _recordSeconds) {
+        setState(() => _recordSeconds = next);
+      }
+      if (next >= _maxVoiceSeconds) {
+        AppToast.show(
+          context,
+          'Maximum 1 minute limit reached. Sending voice message.',
+        );
+        _stopAndSendRecording();
+      }
+    });
+  }
+
   Future<void> _togglePauseResume() async {
     if (!_isRecording) return;
     try {
       if (_isRecordingPaused) {
+        if (_recordStopwatch.elapsed.inSeconds >= _maxVoiceSeconds) {
+          AppToast.show(
+            context,
+            'Maximum 1 minute limit reached. Sending voice message.',
+          );
+          await _stopAndSendRecording();
+          return;
+        }
         await _recorder.resume();
-        _recordTimer?.cancel();
-        _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted) setState(() => _recordSeconds++);
-        });
+        _recordStopwatch.start();
+        _startRecordTimer();
         if (mounted) setState(() => _isRecordingPaused = false);
       } else {
         await _recorder.pause();
+        _recordStopwatch.stop();
         _recordTimer?.cancel();
         _recordTimer = null;
         if (mounted) setState(() => _isRecordingPaused = true);
@@ -581,10 +604,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       if (!hasPermission) {
         _isHoldActive = false;
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Microphone permission is required to record voice'),
-          ),
+        AppToast.error(
+          context,
+          'Microphone permission is required to record voice',
         );
         return;
       }
@@ -594,17 +616,19 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       final path =
           '${dir.path}${Platform.pathSeparator}voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
+      AppLogger.debug('[VoiceRecord] Starting AAC-LC 16kHz mono 16kbps at $path');
       await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000),
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 16000,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
         path: path,
       );
 
       if (requireHold && !_isHoldActive) {
-        final stoppedPath = await _recorder.stop();
-        if (stoppedPath != null) {
-          final file = File(stoppedPath);
-          if (await file.exists()) await file.delete();
-        }
+        await _recorder.cancel();
         return;
       }
 
@@ -620,17 +644,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           });
 
       _recordTimer?.cancel();
+      _recordStopwatch
+        ..reset()
+        ..start();
       setState(() {
         _isRecording = true;
         _isRecordingPaused = false;
         _recordSeconds = 0;
         _liveAmplitudes = List<double>.filled(28, 0.18);
       });
-      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) {
-          setState(() => _recordSeconds++);
-        }
-      });
+      _startRecordTimer();
     } catch (_) {
       _isHoldActive = false;
       if (mounted) {
@@ -641,17 +664,19 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   Future<void> _cancelRecording() async {
     _isHoldActive = false;
+    _recordStopwatch
+      ..stop()
+      ..reset();
     _recordTimer?.cancel();
     _recordTimer = null;
     _amplitudeSub?.cancel();
     _amplitudeSub = null;
     try {
-      final path = await _recorder.stop();
-      if (path != null) {
-        final file = File(path);
-        if (await file.exists()) await file.delete();
-      }
-    } catch (_) {}
+      await _recorder.cancel();
+      AppLogger.debug('[VoiceRecord] Cancelled and cleaned up recording');
+    } catch (e) {
+      AppLogger.debug('[VoiceRecord] Cancel error (ignored): $e');
+    }
     if (mounted) {
       setState(() {
         _isRecording = false;
@@ -667,7 +692,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   Future<void> _stopToPreview() async {
     if (!_isRecording) return;
-    final duration = _recordSeconds < 1 ? 1 : _recordSeconds;
+    _recordStopwatch.stop();
+    final elapsedMs = _recordStopwatch.elapsedMilliseconds;
+    _recordStopwatch.reset();
     _isHoldActive = false;
     _recordTimer?.cancel();
     _recordTimer = null;
@@ -683,6 +710,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       if (mounted) setState(() => _isRecording = false);
       return;
     }
+
+    final duration = (elapsedMs / 1000).round().clamp(1, _maxVoiceSeconds);
 
     if (mounted) {
       setState(() {
@@ -745,7 +774,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   Future<void> _stopAndSendRecording() async {
     if (!_isRecording) return;
-    final duration = _recordSeconds;
+    _recordStopwatch.stop();
+    final elapsedMs = _recordStopwatch.elapsedMilliseconds;
+    _recordStopwatch.reset();
     _recordTimer?.cancel();
     _recordTimer = null;
     _amplitudeSub?.cancel();
@@ -768,23 +799,26 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       });
     }
 
-    if (path == null || duration < 1) {
+    if (path == null || elapsedMs < 800) {
       if (path != null) {
         final file = File(path);
         if (await file.exists()) await file.delete().catchError((_) => file);
       }
-      if (mounted && duration < 1) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hold longer to record a voice message')),
-        );
+      if (mounted && elapsedMs < 800) {
+        AppToast.show(context, 'Hold longer to record a voice message');
       }
       return;
     }
 
+    final duration = (elapsedMs / 1000).round().clamp(1, _maxVoiceSeconds);
+    AppLogger.debug(
+      '[VoiceRecord] Stopping & sending: elapsed=${elapsedMs}ms -> duration=${duration}s',
+    );
     await _uploadAndSendVoice(File(path), duration);
   }
 
   Future<void> _uploadAndSendVoice(File file, int duration) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (!await file.exists()) return;
     final result = await ref
         .read(chatMessagesProvider(_key).notifier)
@@ -1720,6 +1754,7 @@ class _MessageBubble extends StatelessWidget {
               ),
             if (message.audioUrl != null && message.audioUrl!.isNotEmpty)
               VoiceMessageBubble(
+                key: ValueKey('voice_${message.id}'),
                 messageId: message.id,
                 audioUrl: message.audioUrl!,
                 durationSeconds: message.audioDuration,

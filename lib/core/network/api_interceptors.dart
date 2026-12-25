@@ -1,3 +1,4 @@
+import 'package:date_your_love/core/network/maintenance_service.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/core/utils/logger.dart';
 import 'package:dio/dio.dart';
@@ -39,6 +40,14 @@ class ApiInterceptor extends Interceptor {
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     AppLogger.debug('RESPONSE[${response.statusCode}] => PATH: ${response.requestOptions.path}');
     AppLogger.debug('RESPONSE BODY: ${response.data}');
+    if (MaintenanceService.isMaintenanceResponse(
+      response.statusCode,
+      response.data,
+    )) {
+      MaintenanceService.instance.triggerMaintenance();
+    } else if (response.statusCode != null && response.statusCode! < 500) {
+      MaintenanceService.instance.clearMaintenance();
+    }
     super.onResponse(response, handler);
   }
 
@@ -50,6 +59,12 @@ class ApiInterceptor extends Interceptor {
     );
     if (err.response?.data != null) {
       AppLogger.error('ERROR RESPONSE BODY: ${err.response?.data}');
+    }
+    if (MaintenanceService.isMaintenanceResponse(
+      err.response?.statusCode,
+      err.response?.data,
+    )) {
+      MaintenanceService.instance.triggerMaintenance();
     }
     super.onError(err, handler);
   }

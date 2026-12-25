@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:date_your_love/core/storage/local_storage.dart';
+import 'package:date_your_love/core/utils/logger.dart';
 import 'package:date_your_love/featured/call/model/video_call_log_model.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart';
@@ -122,6 +123,7 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
       _markIncomingAsSeen(ascending);
       ref.read(chatRoomsProvider.notifier).resetUnread(roomId);
     } catch (e, st) {
+      AppLogger.error('[ChatMessagesNotifier._load] Failed for room $roomId', e, st);
       if (cached == null) state = AsyncValue.error(e, st);
     }
   }
@@ -164,7 +166,11 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
 
     final idIdx = updated.indexWhere((m) => m.id == incoming.id);
     if (idIdx != -1) {
-      updated[idIdx] = incoming.copyWith(isSending: false);
+      final existing = updated[idIdx];
+      updated[idIdx] = incoming.copyWith(
+        isSending: false,
+        audioDuration: incoming.audioDuration ?? existing.audioDuration,
+      );
       _commit(current.copyWith(messages: updated));
       return;
     }
@@ -232,6 +238,7 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
         final fresh = byId[m.id];
         if (fresh == null) return m; // leave pending/temp rows untouched
         return m.copyWith(
+          audioDuration: fresh.audioDuration ?? m.audioDuration,
           isDelivered: fresh.isDelivered,
           isSeen: fresh.isSeen,
           isSending: false,
@@ -387,6 +394,7 @@ class ChatMessagesNotifier extends StateNotifier<AsyncValue<ChatMessagesState>> 
           return m.copyWith(
             id: result.messageId,
             audioUrl: uploadedUrl,
+            audioDuration: durationSeconds,
             isSending: false,
             isDelivered: result.delivered || pendingStatus != null,
             isSeen: pendingStatus == 'seen',

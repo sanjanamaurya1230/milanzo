@@ -38,18 +38,20 @@ class ChatMessage {
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
     return ChatMessage(
-      id: (json['id'] as num?)?.toInt() ?? 0,
+      id: _asInt(json['id']),
       roomId: (json['room_id'] ?? json['roomId'])?.toString() ?? '',
-      senderId: (json['sender_id'] as num?)?.toInt() ?? 0,
-      receiverId: (json['receiver_id'] as num?)?.toInt() ?? 0,
-      message: json['message'] as String?,
-      imageUrl: json['image_url'] as String?,
-      audioUrl: json['audio_url'] as String?,
-      audioDuration: (json['audio_duration'] as num?)?.toInt(),
-      isDelivered: _asBool(json['is_delivered']),
-      isSeen: _asBool(json['is_seen']),
-      createdAt: _parseDate(json['created_at']),
-      updatedAt: _parseDate(json['updated_at']),
+      senderId: _asInt(json['sender_id'] ?? json['senderId']),
+      receiverId: _asInt(json['receiver_id'] ?? json['receiverId']),
+      message: json['message']?.toString(),
+      imageUrl: (json['image_url'] ?? json['imageUrl'])?.toString(),
+      audioUrl: (json['audio_url'] ?? json['audioUrl'])?.toString(),
+      audioDuration: _asNullableInt(
+        json['audio_duration'] ?? json['audioDuration'],
+      ),
+      isDelivered: _asBool(json['is_delivered'] ?? json['isDelivered']),
+      isSeen: _asBool(json['is_seen'] ?? json['isSeen']),
+      createdAt: _parseDate(json['created_at'] ?? json['createdAt']),
+      updatedAt: _parseDate(json['updated_at'] ?? json['updatedAt']),
     );
   }
 
@@ -80,9 +82,22 @@ class ChatMessage {
     );
   }
 
+  static int _asInt(dynamic v) => _asNullableInt(v) ?? 0;
+
+  static int? _asNullableInt(dynamic v) {
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
+  }
+
   static bool _asBool(dynamic v) {
     if (v is bool) return v;
     if (v is num) return v != 0;
+    if (v is String) {
+      final s = v.trim().toLowerCase();
+      return s == 'true' || s == '1' || s == 'yes';
+    }
     return false;
   }
 

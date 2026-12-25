@@ -90,6 +90,18 @@ class _VoiceMessageBubbleState extends ConsumerState<VoiceMessageBubble> {
   }
 
   @override
+  void didUpdateWidget(covariant VoiceMessageBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.durationSeconds != oldWidget.durationSeconds &&
+        widget.durationSeconds != null &&
+        widget.durationSeconds! > 0 &&
+        !_isPlaying &&
+        _position == Duration.zero) {
+      _duration = Duration(seconds: widget.durationSeconds!);
+    }
+  }
+
+  @override
   void dispose() {
     _stateSub?.cancel();
     _positionSub?.cancel();

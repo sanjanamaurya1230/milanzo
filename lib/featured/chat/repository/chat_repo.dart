@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:date_your_love/core/network/api_client.dart';
 import 'package:date_your_love/core/network/api_endpoints.dart';
+import 'package:date_your_love/core/utils/logger.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
 import 'package:date_your_love/featured/chat/model/chat_room_model.dart';
 import 'package:dio/dio.dart';
@@ -46,16 +47,18 @@ class ChatRepository {
     int? audioDuration,
   }) async {
     try {
+      final payload = <String, dynamic>{
+        if (roomId != null && roomId.isNotEmpty) 'roomId': roomId,
+        'receiverId': receiverId,
+        if (message != null && message.isNotEmpty) 'message': message,
+        if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
+        if (audioUrl != null && audioUrl.isNotEmpty) 'audio_url': audioUrl,
+        'audio_duration': ?audioDuration,
+      };
+      AppLogger.debug('[ChatRepo.sendMessage] Sending payload: $payload');
       final response = await _client.post(
         ApiEndpoints.chatSendApiEndPoint,
-        data: {
-          if (roomId != null && roomId.isNotEmpty) 'roomId': roomId,
-          'receiverId': receiverId,
-          if (message != null && message.isNotEmpty) 'message': message,
-          if (imageUrl != null && imageUrl.isNotEmpty) 'image_url': imageUrl,
-          if (audioUrl != null && audioUrl.isNotEmpty) 'audio_url': audioUrl,
-          'audio_duration': ?audioDuration,
-        },
+        data: payload,
       );
       return SendMessageResult.fromJson(response.data as Map<String, dynamic>);
     } catch (e) {
@@ -85,19 +88,32 @@ class ChatRepository {
   }
 
   Future<String> uploadAudio(File file) async {
+    final fileName = file.path.split(Platform.pathSeparator).last;
+    final fileSize = await file.length();
+    AppLogger.debug(
+      '[ChatRepo.uploadAudio] Uploading $fileName ($fileSize bytes) to ${ApiEndpoints.chatUploadImageApiEndPoint} (field: audio)',
+    );
     final formData = FormData.fromMap({
       'audio': await MultipartFile.fromFile(
         file.path,
-        filename: file.path.split(Platform.pathSeparator).last,
+        filename: fileName,
+        contentType: DioMediaType('audio', 'mp4'),
       ),
     });
     final response = await _client.post(
-      ApiEndpoints.chatUploadAudioApiEndPoint,
+      ApiEndpoints.chatUploadImageApiEndPoint,
       data: formData,
       isFormData: true,
     );
-    final data = response.data as Map<String, dynamic>;
-    return (data['full_url'] ?? data['audio_url'] ?? '') as String;
+    final raw = response.data;
+    AppLogger.debug('[ChatRepo.uploadAudio] Response: $raw');
+    if (raw is Map) {
+      final url = (raw['full_url'] ?? raw['audio_url'] ?? raw['image_url'] ?? '')
+          .toString();
+      AppLogger.debug('[ChatRepo.uploadAudio] Resolved URL: $url');
+      return url;
+    }
+    return '';
   }
 
   Future<void> markDelivered(int messageId) async {
