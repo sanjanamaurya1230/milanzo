@@ -1,5 +1,7 @@
 import 'package:date_your_love/core/network/api_client.dart';
 import 'package:date_your_love/core/storage/seen_msg_Storage.dart';
+import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
+import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/featured/swipe/model/swipe_profile_model.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/swipe/repository/swipe_repo.dart';
@@ -66,6 +68,15 @@ class SwipeNotifier extends AsyncNotifier<SwipeState> {
   Future<SwipeState> build() => _fetchNearbyProfiles();
 
   Future<SwipeState> _fetchNearbyProfiles() async {
+    // Wait briefly if location permission / lat-lng sync is currently in flight
+    // so first-time Home load doesn't fail with a false "Try Again" error.
+    if (ref.read(locationSyncProvider).isLoading) {
+      try {
+        await ref
+            .read(locationSyncProvider.future)
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
     final repo = ref.read(swipeRepositoryProvider);
     final response = await repo.fetchSwipeFeed();
     return SwipeState(
@@ -153,6 +164,10 @@ class SwipeNotifier extends AsyncNotifier<SwipeState> {
       final current = state.asData?.value;
       if (current != null) {
         state = AsyncValue.data(current.copyWith(limitInfo: result.limitInfo));
+      }
+
+      if (status == 'like' || status == 'superlike') {
+        ref.read(likesProvider.notifier).silentRefresh();
       }
 
       if (result.matched) {

@@ -7,7 +7,30 @@ final likesRepositoryProvider = Provider<LikesRepository>((ref) {
   return LikesRepository(sl<ApiClient>());
 });
 
-final likesProvider = FutureProvider<LikesResponse>((ref) async {
-  final repo = ref.read(likesRepositoryProvider);
-  return repo.fetchLikes();
-});
+class LikesNotifier extends AsyncNotifier<LikesResponse> {
+  @override
+  Future<LikesResponse> build() => _fetch();
+
+  Future<LikesResponse> _fetch() {
+    final repo = ref.read(likesRepositoryProvider);
+    return repo.fetchLikes();
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(_fetch);
+  }
+
+  Future<void> silentRefresh() async {
+    final result = await AsyncValue.guard(_fetch);
+    if (result.hasValue) {
+      state = result;
+    } else if (!state.hasValue) {
+      state = result;
+    }
+  }
+}
+
+final likesProvider = AsyncNotifierProvider<LikesNotifier, LikesResponse>(
+  LikesNotifier.new,
+);

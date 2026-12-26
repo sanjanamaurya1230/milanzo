@@ -10,6 +10,7 @@ import 'package:date_your_love/featured/swipe/provider/profile_action_provider.d
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/widgets/photo_slider.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/speech_audio_player_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -329,6 +330,16 @@ class _ProfileDetailScreenState extends ConsumerState<ProfileDetailScreen> {
                               isBlocked: isBlocked,
                               isReported: isReported,
                             ),
+                          ),
+                          AppSpacing.h14,
+                        ],
+                        if (p.speechAudio != null &&
+                            p.speechAudio!.isNotEmpty) ...[
+                          SpeechAudioPlayerCard(
+                            audioUrl: p.speechAudio!,
+                            speechText: p.speechText,
+                            speechLanguage: p.speechLanguage,
+                            isDark: isDark,
                           ),
                           AppSpacing.h14,
                         ],

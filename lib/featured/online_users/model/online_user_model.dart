@@ -41,6 +41,10 @@ class OnlineUser {
   final int? maxAge;
   final String? status;
   final bool isOnline;
+  final bool isHost;
+  final bool isAdminBlocked;
+  final String? blockedReason;
+  final String? blockedAt;
   final bool isActive;
   final List<String> images;
 
@@ -87,6 +91,10 @@ class OnlineUser {
     this.maxAge,
     this.status,
     this.isOnline = true,
+    this.isHost = false,
+    this.isAdminBlocked = false,
+    this.blockedReason,
+    this.blockedAt,
     this.isActive = true,
     this.images = const [],
   });
@@ -143,6 +151,11 @@ class OnlineUser {
       status: _nonEmptyString(json['status']),
       isOnline: (json['isOnline'] ?? json['is_online']) == true ||
           json['status'] == 'online',
+      isHost: json['is_host'] == true || json['isHost'] == true,
+      isAdminBlocked:
+          json['is_admin_blocked'] == true || json['isAdminBlocked'] == true,
+      blockedReason: _nonEmptyString(json['blocked_reason']),
+      blockedAt: _nonEmptyString(json['blocked_at']),
       isActive: json['is_active'] != false,
       images: _toStringList(json['images']),
     );

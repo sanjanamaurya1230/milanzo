@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 class ChatSocketService {
@@ -58,6 +59,10 @@ class ChatSocketService {
       })
       ..on('typing', (data) {
         if (data is Map) _typingController.add(Map<String, dynamic>.from(data));
+      })
+      ..on('user_blocked', (data) {
+        disconnect();
+        AccountBlockService.instance.triggerForceLogout(payload: data);
       });
 
     _socket!.connect();
@@ -100,7 +105,13 @@ class ChatSocketService {
       ack: (response) {
         if (!completer.isCompleted) {
           if (response is Map) {
-            completer.complete(Map<String, dynamic>.from(response));
+            final map = Map<String, dynamic>.from(response);
+            if (map['success'] == false &&
+                AccountBlockService.isBlockedPayload(map)) {
+              disconnect();
+              AccountBlockService.instance.triggerForceLogout(payload: map);
+            }
+            completer.complete(map);
           } else {
             completer.completeError(Exception('Invalid ack response'));
           }

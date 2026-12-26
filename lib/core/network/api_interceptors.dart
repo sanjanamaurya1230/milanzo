@@ -1,3 +1,5 @@
+import 'package:date_your_love/core/network/account_block_service.dart';
+import 'package:date_your_love/core/network/api_endpoints.dart';
 import 'package:date_your_love/core/network/maintenance_service.dart';
 import 'package:date_your_love/core/storage/local_storage.dart';
 import 'package:date_your_love/core/utils/logger.dart';
@@ -65,6 +67,19 @@ class ApiInterceptor extends Interceptor {
       err.response?.data,
     )) {
       MaintenanceService.instance.triggerMaintenance();
+    } else if (AccountBlockService.isBlockedApiError(
+      err.response?.statusCode,
+      err.response?.data,
+    )) {
+      final path = err.requestOptions.path;
+      final isAuthPublicEndpoint =
+          path.contains(ApiEndpoints.sendOtpApiEndPoint) ||
+          path.contains(ApiEndpoints.verifyOtpApiEndPoint);
+      if (!isAuthPublicEndpoint) {
+        AccountBlockService.instance.triggerForceLogout(
+          payload: err.response?.data,
+        );
+      }
     }
     super.onError(err, handler);
   }

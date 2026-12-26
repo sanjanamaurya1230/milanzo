@@ -30,6 +30,7 @@ class OnboardingOptions {
   final List<OptionItem> interests;
   final List<OptionItem> education;
   final List<OptionItem> relationshipType;
+  final int maxDistancePreferred;
 
   const OnboardingOptions({
     this.lookingFor = const [],
@@ -46,6 +47,7 @@ class OnboardingOptions {
     this.interests = const [],
     this.education = const [],
     this.relationshipType = const [],
+    this.maxDistancePreferred = 100,
   });
 
   factory OnboardingOptions.fromJson(Map<String, dynamic> json) {
@@ -57,6 +59,15 @@ class OnboardingOptions {
           .map((e) => OptionItem.fromJson(e.cast<String, dynamic>()))
           .toList();
     }
+
+    final rawMaxDistance = json['maxDistancePreferred'];
+    final parsedMaxDistance = rawMaxDistance is num
+        ? rawMaxDistance.toInt()
+        : int.tryParse(rawMaxDistance?.toString() ?? '');
+    final maxDistancePreferred =
+        (parsedMaxDistance != null && parsedMaxDistance >= 1)
+            ? parsedMaxDistance
+            : 100;
 
     return OnboardingOptions(
       lookingFor: parseList('lookingFor'),
@@ -73,6 +84,7 @@ class OnboardingOptions {
       interests: parseList('interests'),
       education: parseList('education'),
       relationshipType: parseList('relationshipType'),
+      maxDistancePreferred: maxDistancePreferred,
     );
   }
 }

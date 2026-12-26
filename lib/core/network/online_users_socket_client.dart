@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:date_your_love/core/network/api_endpoints.dart';
 import 'package:date_your_love/core/utils/logger.dart';
 import 'package:date_your_love/featured/online_users/model/online_user_model.dart';
@@ -84,6 +85,11 @@ class OnlineUsersSocketService {
           'OnlineUsersSocket received online_users (count: ${payload.count})',
         );
         _onlineUsersController.add(payload);
+      })
+      ..on('user_blocked', (data) {
+        final map = _asMap(data);
+        disconnect();
+        AccountBlockService.instance.triggerForceLogout(payload: map);
       });
 
     _socket!.connect();
@@ -107,6 +113,10 @@ class OnlineUsersSocketService {
           AppLogger.warning(
             'OnlineUsersSocket join failed: ${map['message'] ?? res}',
           );
+          if (AccountBlockService.isBlockedPayload(map)) {
+            disconnect();
+            AccountBlockService.instance.triggerForceLogout(payload: map);
+          }
         }
       },
     );
@@ -140,6 +150,10 @@ class OnlineUsersSocketService {
           AppLogger.warning(
             'OnlineUsersSocket get_online_users error: ${map['message']}',
           );
+          if (AccountBlockService.isBlockedPayload(map)) {
+            disconnect();
+            AccountBlockService.instance.triggerForceLogout(payload: map);
+          }
         }
       },
     );

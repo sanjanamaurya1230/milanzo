@@ -3,7 +3,9 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
+import 'package:date_your_love/core/errors/app_exception.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/featured/auth/model/verify_otp_result.dart';
@@ -135,6 +137,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         },
         loading: () {},
         error: (error, _) {
+          if (AccountBlockService.isBlockedAppException(error)) {
+            final details = AccountBlockService.extractDetails(
+              (error as AppException).data,
+            );
+            AccountBlockService.showBlockedDialog(
+              context,
+              message: details.message,
+              reason: details.reason,
+              onDismiss: () {
+                if (mounted) context.go(AppRoutes.login);
+              },
+            );
+            return;
+          }
           final msg = error.toString();
           setState(() => _errorText = msg);
           AppToast.error(context, msg);
@@ -148,7 +164,23 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           if (message == null) return;
           AppToast.success(context, message);
         },
-        error: (error, _) => AppToast.error(context, error.toString()),
+        error: (error, _) {
+          if (AccountBlockService.isBlockedAppException(error)) {
+            final details = AccountBlockService.extractDetails(
+              (error as AppException).data,
+            );
+            AccountBlockService.showBlockedDialog(
+              context,
+              message: details.message,
+              reason: details.reason,
+              onDismiss: () {
+                if (mounted) context.go(AppRoutes.login);
+              },
+            );
+            return;
+          }
+          AppToast.error(context, error.toString());
+        },
       );
     });
 

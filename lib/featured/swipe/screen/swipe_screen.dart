@@ -5,6 +5,7 @@ import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/featured/explore/screen/explore_screen.dart';
+import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/featured/swipe/model/banner_model.dart';
 import 'package:date_your_love/featured/swipe/provider/banner_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
@@ -177,6 +178,7 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
   Widget build(BuildContext context) {
     final isDark = ref.watch(isDarkModeProvider);
     final swipeAsync = ref.watch(swipeProvider);
+    final isSyncingLocation = ref.watch(locationSyncProvider).isLoading;
     final activeBanner = ref.watch(activeBannerProvider).value;
     final w = context.screenWidth;
     final glowSize = w * 0.65;
@@ -217,10 +219,13 @@ class _SwipeScreenState extends ConsumerState<SwipeScreen>
             bottom: false,
             child: swipeAsync.when(
               loading: () => _FetchingNearbyView(isDark: isDark),
-              error: (error, stackTrace) => _SwipeErrorView(
-                isDark: isDark,
-                onRetry: () => ref.read(swipeProvider.notifier).refreshDeck(),
-              ),
+              error: (error, stackTrace) => isSyncingLocation
+                  ? _FetchingNearbyView(isDark: isDark)
+                  : _SwipeErrorView(
+                      isDark: isDark,
+                      onRetry: () =>
+                          ref.read(swipeProvider.notifier).refreshDeck(),
+                    ),
               data: (state) {
                 _maybePlayEntrance();
                 return _SwipeDeckView(

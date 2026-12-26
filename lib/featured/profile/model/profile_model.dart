@@ -71,6 +71,10 @@ class ProfileModel {
   final int freeMessagesRemaining;
   final bool isVerified;
   final bool isHost;
+  final bool isOnline;
+  final bool isAdminBlocked;
+  final String? blockedReason;
+  final DateTime? blockedAt;
   final String? verificationStatus;
   final String? verificationRejectReason;
   final String? aadhaarNumberMasked;
@@ -121,6 +125,10 @@ class ProfileModel {
     this.freeMessagesRemaining = 0,
     this.isVerified = false,
     this.isHost = false,
+    this.isOnline = false,
+    this.isAdminBlocked = false,
+    this.blockedReason,
+    this.blockedAt,
     this.verificationStatus,
     this.verificationRejectReason,
     this.aadhaarNumberMasked,
@@ -185,6 +193,10 @@ class ProfileModel {
           freeMessagesRemaining ?? this.freeMessagesRemaining,
       isVerified: isVerified ?? this.isVerified,
       isHost: isHost ?? this.isHost,
+      isOnline: isOnline,
+      isAdminBlocked: isAdminBlocked,
+      blockedReason: blockedReason,
+      blockedAt: blockedAt,
       verificationStatus: verificationStatus ?? this.verificationStatus,
       verificationRejectReason: clearRejectReason
           ? null
@@ -300,6 +312,15 @@ class ProfileModel {
           0,
       isVerified: _toBool(json['is_verified'] ?? userJson['is_verified']),
       isHost: _toBool(json['is_host'] ?? userJson['is_host']),
+      isOnline: _toBool(
+        json['is_online'] ?? json['isOnline'] ?? userJson['is_online'] ?? userJson['isOnline'],
+      ),
+      isAdminBlocked: _toBool(
+        json['is_admin_blocked'] ?? userJson['is_admin_blocked'],
+      ),
+      blockedReason: (json['blocked_reason'] ?? userJson['blocked_reason'])
+          ?.toString(),
+      blockedAt: _toDate(json['blocked_at'] ?? userJson['blocked_at']),
       verificationStatus: (json['verification_status'] ??
               userJson['verification_status'])
           ?.toString(),

@@ -83,8 +83,13 @@ class LikesScreen extends ConsumerWidget {
           SafeArea(
             child: Stack(
               children: [
-                CustomScrollView(
-                  slivers: [
+                RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () =>
+                      ref.read(likesProvider.notifier).silentRefresh(),
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
                     SliverPadding(
                       padding: AppPadding.screen,
                       sliver: SliverToBoxAdapter(
@@ -195,6 +200,7 @@ class LikesScreen extends ConsumerWidget {
                       },
                     ),
                   ],
+                ),
                 ),
                 if (showUnlockButton)
                   Positioned(

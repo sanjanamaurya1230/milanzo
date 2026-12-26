@@ -1,20 +1,27 @@
 import 'package:date_your_love/app/app_provider.dart';
 import 'package:date_your_love/app/app_theme.dart';
 import 'package:date_your_love/core/constant/app_colors.dart';
+import 'package:date_your_love/core/network/account_block_service.dart';
+import 'package:date_your_love/core/network/api_client.dart';
 import 'package:date_your_love/core/network/network_checker_service.dart';
 import 'package:date_your_love/core/routes/app_router.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/core/storage/local_storage.dart';
+import 'package:date_your_love/core/utils/session_reset.dart';
 import 'package:date_your_love/core/widgets/force_update_overlay.dart';
 import 'package:date_your_love/core/widgets/maintenance_overlay.dart';
 import 'package:date_your_love/core/widgets/network_issue_overlay.dart';
+import 'package:date_your_love/featured/chat/provider/chat_socket_provider.dart';
 import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/chat/provider/chat_room_provider.dart'; // ChatRoomUser lives here — adjust if different
 import 'package:date_your_love/featured/like/provider/liked_user_provider.dart';
+import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/featured/profile/provider/profile_provider.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
 import 'package:date_your_love/featured/navbar/provider/bottom_nav_provider.dart';
 import 'package:date_your_love/services/in_app_update_service.dart';
 import 'package:date_your_love/services/notification_service.dart';
+import 'package:date_your_love/services/service_locator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,12 +39,36 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    AccountBlockService.instance.registerForceLogoutHandler(_handleForceLogout);
   }
 
   @override
   void dispose() {
+    AccountBlockService.instance.unregisterForceLogoutHandler();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _handleForceLogout(String message, String? reason) async {
+    ref.read(socketServiceProvider).disconnect();
+    ref.read(onlineUsersSocketServiceProvider).disconnect();
+    sl<ApiClient>().clearAuthToken();
+    await LocalStorage.clear();
+
+    if (!mounted) return;
+    invalidateUserScopedProviders(ref);
+    ref.read(routerProvider).go(AppRoutes.login);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navContext = sl<GlobalKey<NavigatorState>>().currentContext;
+      if (navContext != null && navContext.mounted) {
+        AccountBlockService.showBlockedDialog(
+          navContext,
+          message: message,
+          reason: reason,
+        );
+      }
+    });
   }
 
   @override

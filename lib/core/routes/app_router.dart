@@ -1,4 +1,5 @@
 import 'package:date_your_love/core/routes/app_routes.dart';
+import 'package:date_your_love/services/service_locator.dart';
 import 'package:date_your_love/featured/auth/screen/add_email_screen.dart';
 import 'package:date_your_love/featured/auth/screen/login_screen.dart';
 import 'package:date_your_love/featured/auth/screen/otp_screen.dart';
@@ -31,6 +32,7 @@ import 'package:go_router/go_router.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
+    navigatorKey: sl<GlobalKey<NavigatorState>>(),
     initialLocation: AppRoutes.splash,
     debugLogDiagnostics: false,
     routes: [

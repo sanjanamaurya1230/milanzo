@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:date_your_love/core/network/api_endpoints.dart';
 import 'package:date_your_love/featured/call/model/call_model.dart';
 import 'package:date_your_love/featured/chat/model/chat_message_model.dart';
@@ -13,6 +14,7 @@ class SocketService {
   final _typingController = StreamController<Map<String, dynamic>>.broadcast();
   final _presenceController =
       StreamController<Map<String, dynamic>>.broadcast();
+  final _presenceSnapshotController = StreamController<dynamic>.broadcast();
   final _roomUpdateController =
       StreamController<Map<String, dynamic>>.broadcast();
   final _connectionController = StreamController<bool>.broadcast();
@@ -34,6 +36,7 @@ class SocketService {
   Stream<Map<String, dynamic>> get messageStatus => _statusController.stream;
   Stream<Map<String, dynamic>> get typing => _typingController.stream;
   Stream<Map<String, dynamic>> get presence => _presenceController.stream;
+  Stream<dynamic> get presenceSnapshot => _presenceSnapshotController.stream;
   Stream<Map<String, dynamic>> get roomUpdates => _roomUpdateController.stream;
   Stream<bool> get connectionState => _connectionController.stream;
 
@@ -95,6 +98,14 @@ class SocketService {
         final map = _asMap(data);
         if (map.isNotEmpty) _presenceController.add(map);
       })
+      ..on('presence_snapshot', (data) {
+        if (data != null) _presenceSnapshotController.add(data);
+      })
+      ..on('user_blocked', (data) {
+        final map = _asMap(data);
+        disconnect();
+        AccountBlockService.instance.triggerForceLogout(payload: map);
+      })
       ..on('room_update', (data) {
         final map = _asMap(data);
         if (map.isNotEmpty) _roomUpdateController.add(map);
@@ -135,7 +146,18 @@ class SocketService {
 
   void _join(String userId) {
     _joinedUserId = userId;
-    _socket?.emit('join', {'userId': userId});
+    _socket?.emitWithAck(
+      'join',
+      {'userId': userId},
+      ack: (res) {
+        final map = _asMap(res);
+        if (map['success'] == false &&
+            AccountBlockService.isBlockedPayload(map)) {
+          disconnect();
+          AccountBlockService.instance.triggerForceLogout(payload: map);
+        }
+      },
+    );
   }
 
   void emitTyping({
@@ -168,9 +190,11 @@ class SocketService {
   }
 
   void disconnect() {
+    _socket?.clearListeners();
     _socket?.disconnect();
     _socket?.dispose();
     _socket = null;
     _joinedUserId = null;
+    _connectionController.add(false);
   }
 }

@@ -2,7 +2,9 @@ import 'package:date_your_love/core/constant/app_colors.dart';
 import 'package:date_your_love/core/constant/app_dimensions.dart';
 import 'package:date_your_love/core/constant/app_fonts.dart';
 import 'package:date_your_love/core/constant/app_string.dart';
+import 'package:date_your_love/core/errors/app_exception.dart';
 import 'package:date_your_love/core/extension/context_extension.dart';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/core/utils/validators.dart';
@@ -59,6 +61,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         },
         loading: () {},
         error: (error, _) {
+          if (AccountBlockService.isBlockedAppException(error)) {
+            final details = AccountBlockService.extractDetails(
+              (error as AppException).data,
+            );
+            AccountBlockService.showBlockedDialog(
+              context,
+              message: details.message,
+              reason: details.reason,
+            );
+            return;
+          }
           AppToast.error(context, error.toString());
         },
       );

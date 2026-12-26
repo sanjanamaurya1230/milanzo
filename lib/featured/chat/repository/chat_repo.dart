@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:date_your_love/core/network/account_block_service.dart';
 import 'package:date_your_love/core/network/api_client.dart';
 import 'package:date_your_love/core/network/api_endpoints.dart';
 import 'package:date_your_love/core/utils/logger.dart';
@@ -126,6 +127,7 @@ class ChatRepository {
 
 
   bool _isForbidden(Object e) {
+    if (AccountBlockService.isBlockedAppException(e)) return false;
     try {
       final dynamic err = e;
       if (err.statusCode == 403) return true;

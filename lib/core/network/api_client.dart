@@ -274,6 +274,8 @@ class ApiClient {
 
     if (statusCode == 401) {
       return UnauthorizedException(message, statusCode, body);
+    } else if (statusCode == 403) {
+      return ForbiddenException(message, statusCode, body);
     } else if (statusCode == 500) {
       return ServerException(message, statusCode, body);
     } else {

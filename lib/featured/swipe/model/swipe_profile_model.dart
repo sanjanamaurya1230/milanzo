@@ -36,6 +36,9 @@ class SwipeProfile {
   final String? lifestyleWorkout;
   final String? diet;
   final int? distancePreferred;
+  final String? speechLanguage;
+  final String? speechText;
+  final String? speechAudio;
   final List<String> photos;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -85,6 +88,9 @@ class SwipeProfile {
     this.lifestyleWorkout,
     this.diet,
     this.distancePreferred,
+    this.speechLanguage,
+    this.speechText,
+    this.speechAudio,
     this.photos = const [],
     this.createdAt,
     this.updatedAt,
@@ -152,6 +158,9 @@ class SwipeProfile {
       lifestyleWorkout: lifestyleWorkout,
       diet: diet,
       distancePreferred: distancePreferred,
+      speechLanguage: speechLanguage,
+      speechText: speechText,
+      speechAudio: speechAudio,
       photos: photos,
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -205,6 +214,9 @@ class SwipeProfile {
       lifestyleWorkout: json['lifestyle_workout'] as String?,
       diet: json['diet'] as String?,
       distancePreferred: (json['distance_preferred'] as num?)?.toInt(),
+      speechLanguage: _nonEmptyString(json['speech_language']),
+      speechText: _nonEmptyString(json['speech_text']),
+      speechAudio: _nonEmptyString(json['speech_audio']),
       photos: photos.isNotEmpty ? photos : (imageUrl.isNotEmpty ? [imageUrl] : []),
       createdAt: _parseDate(json['created_at']),
       updatedAt: _parseDate(json['updated_at']),
@@ -276,6 +288,9 @@ class SwipeProfile {
       lifestyleWorkout: json['lifestyle_workout'] as String?,
       diet: json['diet'] as String?,
       distancePreferred: (json['distance_preferred'] as num?)?.toInt(),
+      speechLanguage: _nonEmptyString(json['speech_language']),
+      speechText: _nonEmptyString(json['speech_text']),
+      speechAudio: _nonEmptyString(json['speech_audio']),
       photos: photos,
       createdAt: _parseDate(json['created_at']),
       updatedAt: _parseDate(json['updated_at']),
@@ -286,6 +301,12 @@ class SwipeProfile {
       isBlocked: _toBool(json['is_block']),
       isReported: _toBool(json['is_report']),
     );
+  }
+
+  static String? _nonEmptyString(dynamic value) {
+    if (value == null) return null;
+    final str = value.toString().trim();
+    return str.isEmpty ? null : str;
   }
 
   static bool _toBool(dynamic value) {

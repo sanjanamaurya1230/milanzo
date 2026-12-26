@@ -9,6 +9,7 @@ import 'package:date_your_love/featured/chat/screen/chat_room_screen.dart';
 import 'package:date_your_love/featured/online_users/model/online_user_model.dart';
 import 'package:date_your_love/featured/online_users/provider/online_users_provider.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
+import 'package:date_your_love/shared/widgets/speech_audio_player_card.dart';
 import 'package:date_your_love/shared/widgets/milanzo_brand_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -760,6 +761,16 @@ class _OnlineUserDetailSheetState extends State<_OnlineUserDetailSheet> {
                         fontFamily: AppFonts.urbanistReg,
                         fontSize: AppFontSize.md,
                         color: AppColors.textSecondary(isDark),
+                      ),
+                    ],
+                    if (user.speechAudio != null &&
+                        user.speechAudio!.isNotEmpty) ...[
+                      AppSpacing.h16,
+                      SpeechAudioPlayerCard(
+                        audioUrl: user.speechAudio!,
+                        speechText: user.speechText,
+                        speechLanguage: user.speechLanguage,
+                        isDark: isDark,
                       ),
                     ],
                     if (user.prompt != null) ...[

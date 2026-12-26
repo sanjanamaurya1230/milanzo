@@ -5,6 +5,7 @@ import 'package:date_your_love/core/extension/context_extension.dart';
 import 'package:date_your_love/core/routes/app_routes.dart';
 import 'package:date_your_love/core/utils/app_utils.dart';
 import 'package:date_your_love/featured/onboarding/provider/onboarding_data_provider.dart';
+import 'package:date_your_love/featured/onboarding/provider/onboarding_options_provider.dart';
 import 'package:date_your_love/featured/onboarding/provider/register_provider.dart';
 import 'package:date_your_love/shared/buttons/app_button.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
@@ -26,7 +27,7 @@ class LocationPermissionScreen extends ConsumerStatefulWidget {
 class _LocationPermissionScreenState
     extends ConsumerState<LocationPermissionScreen> with WidgetsBindingObserver {
   static const double _minKm = 1;
-  static const double _maxKm = 100;
+  static const double _defaultMaxKm = 100;
 
   double _distanceKm = 25;
   bool _isRequesting = false;
@@ -88,8 +89,17 @@ class _LocationPermissionScreenState
     }
   }
 
-  String get _distanceLabel =>
-      _distanceKm >= _maxKm ? '${_maxKm.round()}+ km' : '${_distanceKm.round()} km';
+  double get _maxKm {
+    final backendMax =
+        ref.read(onboardingOptionsProvider).value?.maxDistancePreferred;
+    if (backendMax == null || backendMax < _minKm) {
+      return _defaultMaxKm;
+    }
+    return backendMax.toDouble();
+  }
+
+  String _distanceLabelFor(double distanceKm, double maxKm) =>
+      distanceKm >= maxKm ? '${maxKm.round()}+ km' : '${distanceKm.round()} km';
 
   Future<void> _onAllow() async {
     if (_isRequesting) return;
@@ -153,10 +163,12 @@ class _LocationPermissionScreenState
 
     if (!mounted) return;
 
+    final selectedDistanceKm = _distanceKm.clamp(_minKm, _maxKm);
+
     ref.read(onboardingDataProvider.notifier).updateLocation(
       lat: lat,
       lng: lng,
-      distancePreferredKm: _distanceKm,
+      distancePreferredKm: selectedDistanceKm,
     );
 
     await ref.read(registerProvider.notifier).register();
@@ -189,6 +201,12 @@ class _LocationPermissionScreenState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final iconSize = (context.screenWidth * 0.42).clamp(140.0, 180.0);
+    final optionsAsync = ref.watch(onboardingOptionsProvider);
+    final backendMax = optionsAsync.value?.maxDistancePreferred;
+    final maxKm = (backendMax != null && backendMax >= _minKm)
+        ? backendMax.toDouble()
+        : _defaultMaxKm;
+    final effectiveDistanceKm = _distanceKm.clamp(_minKm, maxKm);
 
     return Scaffold(
       backgroundColor: AppColors.bg(isDark),
@@ -261,7 +279,7 @@ class _LocationPermissionScreenState
                       shaderCallback: (bounds) =>
                           AppColors.primaryGradient.createShader(bounds),
                       child: Text(
-                        _distanceLabel,
+                        _distanceLabelFor(effectiveDistanceKm, maxKm),
                         style: const TextStyle(
                           fontFamily: AppFonts.urbanistBlack,
                           fontSize: 44,
@@ -281,8 +299,8 @@ class _LocationPermissionScreenState
                       ),
                       child: Slider(
                         min: _minKm,
-                        max: _maxKm,
-                        value: _distanceKm,
+                        max: maxKm,
+                        value: effectiveDistanceKm,
                         onChanged: (value) => setState(() => _distanceKm = value),
                       ),
                     ),

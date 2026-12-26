@@ -22,6 +22,7 @@ import 'package:date_your_love/featured/profile/screen/profile_screen.dart';
 import 'package:date_your_love/featured/splash/provider/update_location_provider.dart';
 import 'package:date_your_love/featured/swipe/model/match_model.dart';
 import 'package:date_your_love/featured/swipe/provider/matches_provider.dart';
+import 'package:date_your_love/featured/swipe/provider/swipe_provider.dart';
 import 'package:date_your_love/featured/swipe/screen/swipe_screen.dart';
 import 'package:date_your_love/featured/swipe/widgets/match_sheet.dart';
 import 'package:date_your_love/shared/widgets/app_text.dart';
@@ -65,9 +66,9 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
     final currentStatus = ref.read(locationSyncProvider).value;
     if (_isMandatoryLocationFailure(currentStatus)) {
       _showLocationPromptDialog(currentStatus!, ref.read(isDarkModeProvider));
-    } else if (currentStatus == null &&
+    } else if (currentStatus != LocationSyncStatus.success &&
         !ref.read(locationSyncProvider).isLoading) {
-      ref.read(locationSyncProvider.notifier).syncCurrentLocation();
+      ref.read(locationSyncProvider.notifier).syncCurrentLocation(force: true);
     }
   }
 
@@ -220,6 +221,9 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
             }
           });
         }
+        if (previous?.value != LocationSyncStatus.success) {
+          ref.read(swipeProvider.notifier).refreshDeck();
+        }
         return;
       }
 
@@ -282,8 +286,10 @@ class _BottomNavScreenState extends ConsumerState<BottomNavScreen>
             }
             if (i == 2) {
               final likes = ref.read(likesProvider);
-              if (likes.hasError || (!likes.hasValue && !likes.isLoading)) {
-                ref.invalidate(likesProvider);
+              if (likes.hasError || !likes.hasValue) {
+                ref.read(likesProvider.notifier).refresh();
+              } else {
+                ref.read(likesProvider.notifier).silentRefresh();
               }
             }
             if (i == 3) {
